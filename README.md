@@ -102,3 +102,9 @@ The app checks that students understand their own code flow; it never tries to j
 - `/trainer/batch/<id>/leaderboard` ranks Round 1 to Round 2 improvement, with badges (no bottom list). Needs students with both rounds.
 - `/trainer/batch/<id>/review` approve, flag or reword the questions really asked in this batch, set difficulty, add up to 3 must-ask questions (saved in `data/review_<id>.json`; new vivas in that batch end with one).
 - `/trainer/institute` compares all batches using real rounds only. Code: `trainer_extra.py`, `prompts_trainer.py`.
+
+## Deploy on Render
+
+1. On render.com sign in with GitHub, then **New > Blueprint** and pick this repo. `render.yaml` sets everything up.
+2. Fill the values it asks for: `GEMINI_API_KEY`, `NVIDIA_API_KEY`, and `TRAINER_EMAIL`, `TRAINER_NAME`, `TRAINER_PASSWORD` (8+ characters) for the first trainer login, created at start-up.
+3. Free plan: the app sleeps after ~15 minutes idle and the SQLite database resets on each deploy. To keep data, add a disk mounted at `/var/data` and set `DB_PATH=/var/data/projectviva.db`.

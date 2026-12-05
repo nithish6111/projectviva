@@ -1,0 +1,34 @@
+# Render blueprint: New > Blueprint > pick this repo. Fill the "sync: false" values in the Render dashboard.
+services:
+  - type: web
+    name: projectviva
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_FALLBACK
+        value: nvidia
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: NVIDIA_MODEL
+        value: nvidia/nemotron-3.5-super-vl-120b-a12b
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: TRAINER_EMAIL
+        sync: false
+      - key: TRAINER_NAME
+        sync: false
+      - key: TRAINER_PASSWORD
+        sync: false

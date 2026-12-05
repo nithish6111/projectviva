@@ -105,16 +105,34 @@ def secret_key(debug):
     return secrets.token_hex(32)
 
 
+def bootstrap_trainer():
+    """On a host with no shell, TRAINER_EMAIL + TRAINER_PASSWORD (+ TRAINER_NAME) create the first trainer
+    at start-up if that email has no account yet. Nothing happens when they are unset."""
+    from werkzeug.security import generate_password_hash
+    from models import Trainer
+    email = (os.getenv("TRAINER_EMAIL") or "").strip().lower()
+    password = os.getenv("TRAINER_PASSWORD") or ""
+    if not email or len(password) < 8 or Trainer.query.filter_by(email=email).first():
+        return
+    name = " ".join((os.getenv("TRAINER_NAME") or "Trainer").split())[:80]
+    db.session.add(Trainer(name=name, email=email, password_hash=generate_password_hash(password)))
+    db.session.commit()
+    print(f"Trainer account created for {email} from TRAINER_EMAIL.", file=sys.stderr)
+
+
 def create_app(db_uri=None, debug=False):
     app = Flask(__name__)
     app.config["SECRET_KEY"] = secret_key(debug)
-    app.config["SQLALCHEMY_DATABASE_URI"] = db_uri or "sqlite:///" + os.path.join(BASE, "projectviva.db")
+    # DB_PATH lets a host keep the database on a persistent disk (e.g. Render: /var/data/projectviva.db).
+    app.config["SQLALCHEMY_DATABASE_URI"] = db_uri or "sqlite:///" + (os.getenv("DB_PATH") or os.path.join(BASE, "projectviva.db"))
     # Session cookie: not readable by JavaScript, not sent on cross-site POSTs. Trainer logins last 12 hours.
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=12 * 3600)
     db.init_app(app)
     with app.app_context():
         db.create_all()  # makes any missing tables (the trainer table too) on first run
         ensure_columns()  # adds newer columns (project summary, question feature) to an existing database
+        if db_uri is None:
+            bootstrap_trainer()
     if not llm.has_key():
         print("WARNING: no AI key in .env (GEMINI_API_KEY, or LLM_PROVIDER=openai + OPENAI_API_KEY). "
               "Vivas cannot start until one is set.", file=sys.stderr)
