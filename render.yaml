@@ -32,3 +32,5 @@ services:
         sync: false
       - key: TRAINER_PASSWORD
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false

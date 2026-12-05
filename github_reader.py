@@ -78,8 +78,13 @@ def read_overview(url):
     try:
         r = requests.get(f"https://api.github.com/repos/{owner}/{repo}/git/trees/HEAD?recursive=1",
                          headers=_headers(), timeout=TIMEOUT)
+        if r.status_code in (403, 429) and r.headers.get("X-RateLimit-Remaining") == "0":
+            raise GitHubError("GitHub's hourly limit for this server is used up. Wait a few minutes, or ask your "
+                              "trainer to set GITHUB_TOKEN on the server")
+        if r.status_code == 404:
+            raise GitHubError("GitHub returned 404: check the repo link and that the repo is public")
         if r.status_code != 200:
-            raise GitHubError(f"GitHub returned {r.status_code} (is the repo public?)")
+            raise GitHubError(f"GitHub returned {r.status_code}")
         tree = [t["path"] for t in r.json().get("tree", []) if t.get("type") == "blob"
                 and t.get("size", 0) < MAX_FILE_BYTES and not _is_junk(t["path"])]
         if not tree:
