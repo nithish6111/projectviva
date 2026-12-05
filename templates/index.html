@@ -1,102 +1,140 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon, logo %}
-{% block title %}ProjectViva · Find what the whole batch doesn't know{% endblock %}
-{% block theme_color %}#07070A{% endblock %}
+{% block title %}ProjectViva · Can you defend the code you wrote?{% endblock %}
+{% block theme_color %}#050507{% endblock %}
 {% block body_class %}landing{% endblock %}
 {% block head %}
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{# Static layout for reduced motion, or ?shot for full-page captures. Set before paint. #}
+<script>(function(d){if(/[?&]shot\b/.test(location.search)||matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('lp-static');else d.classList.add('lp-anim');})(document.documentElement)</script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
 {% endblock %}
 
 {% block shell %}
 {% set bname = teaser_batch.name if teaser_batch else 'Your batch' %}
 {% set auth = story['Authentication'] %}
-{# Real batch averages only. With no Round 1 + Round 2 data yet, the numbers show as a dash. #}
+{# Real batch averages only. With no Round 1 + Round 2 data yet, numbers show as a dash. #}
 {% set a1 = auth[1] %}{% set a2 = auth[2] %}{% set has_proof = a1 is not none and a2 is not none %}
-{# Areas with both rounds, biggest gain first (for the proof list and the mockup) #}
 {% set gains = [] %}
 {% for a in SKILL_AREAS %}{% if story[a][1] is not none and story[a][2] is not none %}{% set _ = gains.append({'a': a, 'r1': story[a][1], 'r2': story[a][2], 'd': story[a][2] - story[a][1]}) %}{% endif %}{% endfor %}
 {% set gains = gains|sort(attribute='d', reverse=true) %}
 {% set short = {'Authentication': 'Auth', 'Databases': 'DB', 'Deployment': 'Deploy', 'Code Structure': 'Struct', 'Frontend': 'Front', 'Security': 'Sec'} %}
 
-<!-- NAV -->
-<header class="l-nav" id="l-nav">
-  <div class="l-wrap l-nav-in">
-    <a href="{{ url_for('index') }}" class="brand" aria-label="ProjectViva home">{{ logo(28) }}<span>ProjectViva</span></a>
-    <nav class="l-links" aria-label="Sections"><a href="#features">Product</a><a href="#proof">Results</a><a href="#how">How it works</a></nav>
-    <div class="l-nav-r">
-      <a href="{{ url_for('auth.login') }}" class="btn l-btn-2 hide-sm">Trainer login</a>
-      <a href="{{ url_for('student_start') }}" class="btn l-btn-1">Start viva</a>
+<header class="lp-nav" id="lp-nav">
+  <div class="lp-wrap lp-nav-in">
+    <a href="{{ url_for('index') }}" class="lp-brand" aria-label="ProjectViva home">{{ logo(26) }}<span>ProjectViva</span></a>
+    <nav class="lp-links" aria-label="Sections"><a href="#product">Product</a><a href="#features">Features</a><a href="#how">How it works</a></nav>
+    <div class="lp-nav-r">
+      <a href="{{ url_for('auth.login') }}" class="lp-btn lp-btn-ghost lp-btn-sm lp-hide-sm">Trainer login</a>
+      <a href="{{ url_for('student_start') }}" class="lp-btn lp-btn-sm">Start viva</a>
     </div>
   </div>
 </header>
 
 <main id="main">
-  <!-- HERO -->
-  <section class="hero">
-    <div class="hero-bg" aria-hidden="true"><div class="hero-glow"></div><div class="hero-grid"></div><div class="hero-fade"></div></div>
-    <div class="l-wrap">
-      <div class="hero-copy">
-        <a href="{{ url_for('auth.login') }}" class="badge" data-hero>
-          <span class="badge-dot"></span><b>{{ bname }}</b><span class="badge-sep" aria-hidden="true"></span><span class="tag">Trainer login {{ icon('arrow-right', 'ic-arrow') }}</span>
-        </a>
-        <h1 class="hero-h" data-hero>Can you defend the code you wrote?</h1>
-        <p class="hero-sub" data-hero>An AI viva on each student's own GitHub repo. Trainers see what the batch doesn't know.</p>
-        <div class="hero-cta" data-hero>
-          <a href="{{ url_for('student_start') }}" class="btn btn-lg l-btn-1">Start my viva {{ icon('arrow-right', 'ic-arrow') }}</a>
-          <a href="{{ url_for('auth.login') }}" class="btn btn-lg l-btn-2">Trainer login</a>
-        </div>
-        <ul class="hero-note" data-hero><li>{{ icon('message') }}5 questions</li><li>{{ icon('globe') }}English or Tanglish</li><li>{{ icon('lock') }}Code never stored</li></ul>
+  <!-- 1 · HERO: real-time code monolith, glyphs lock into a shell on scroll -->
+  <section class="lp-hero" id="hero" aria-labelledby="lp-h1">
+    <canvas id="lp-gl" aria-hidden="true"></canvas>
+    <div class="lp-hero-fallback" aria-hidden="true"></div>
+    <div class="lp-hero-copy">
+      <h1 id="lp-h1" class="lp-h1"><span>Can you defend</span> <span>the code <em>you</em> wrote?</span></h1>
+      <p class="lp-sub">Five questions about your own code. Trainers see what the batch doesn't know.</p>
+      <div class="lp-ctas">
+        <a href="{{ url_for('student_start') }}" class="lp-btn lp-btn-lg">Start my viva {{ icon('arrow-right', 'lp-arr') }}</a>
+        <a href="{{ url_for('auth.login') }}" class="lp-btn lp-btn-lg lp-btn-ghost">Trainer login</a>
+      </div>
+    </div>
+    <div class="lp-cue" aria-hidden="true"><span></span></div>
+  </section>
+
+  <!-- 2 · STATEMENTS: one at a time, full screen -->
+  <section class="lp-statements" id="statements" aria-label="What ProjectViva does">
+    <div class="lp-st-stage">
+      <p class="lp-st"><span>It reads <em>your</em> repo.</span></p>
+      <p class="lp-st"><span>It asks about <em>your</em> code.</span></p>
+      <p class="lp-st"><span>You answer. English or Tanglish.</span></p>
+      <p class="lp-st"><span>Then the code is <em>gone.</em></span></p>
+    </div>
+    <div class="lp-st-track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </section>
+
+  <!-- 3 · PRODUCT: four tabs, large product windows -->
+  <section class="lp-sec" id="product">
+    <div class="lp-wrap">
+      <div class="lp-head">
+        <p class="lp-eyebrow lp-rv">Product</p>
+        <h2 class="lp-h2 lp-rv">A viva panel for every student.<br><span class="lp-dim">One screen for the trainer.</span></h2>
       </div>
 
-      <!-- PRODUCT STAGE: the real trainer UI, rebuilt in HTML, with a viva question hanging off it -->
-      <div class="stage" id="stage" aria-label="Preview of the trainer dashboard and a viva question" role="img">
-        <div class="stage-halo"></div>
-        <div class="stage-tilt" id="stage-tilt">
-          <div class="stage-fit" id="stage-fit">
-            <div class="stage-scale" id="stage-scale">
-              <div class="mock" aria-hidden="true">
-                <div class="mock-bar"><i></i><i></i><i></i><span class="mock-url">/trainer/batch/{{ teaser_batch.id if teaser_batch else 1 }}</span></div>
-                <div class="mock-body">
-                  <div class="mock-side">
-                    <p>{{ bname }}</p>
-                    <span class="on">{{ icon('home') }}Overview</span><span>{{ icon('grid') }}Heatmap</span><span>{{ icon('chart') }}Before vs after</span><span>{{ icon('flame') }}Weaknesses</span><span>{{ icon('users') }}Students</span>
-                  </div>
-                  <div class="mock-main">
-                    <div class="mock-h"><b>{{ bname }}</b><span class="mock-seg"><span>Round 1</span><span class="on">Round 2</span></span></div>
-                    <div class="mock-kpis">
-                      <div class="mock-kpi"><p>Students</p><b>{{ stats.students }}</b></div>
-                      <div class="mock-kpi"><p>Vivas taken</p><b>{{ stats.vivas }}</b></div>
-                      <div class="mock-kpi"><p>Authentication</p><b class="ok">{{ a2 ~ '%' if a2 is not none else '–' }}</b></div>
-                      <div class="mock-kpi dark"><p>Biggest gain</p><b class="ok-l">{{ '%+d%%'|format(gains[0].d) if gains else '–' }}</b></div>
-                    </div>
-                    <div class="mock-row">
-                      <div class="mock-card">
-                        <p>{{ icon('grid') }}Readiness heatmap · Round 1</p>
-                        <div class="mock-heat">
-                          <span></span>{% for a in SKILL_AREAS %}<span class="h">{{ short.get(a, a) }}</span>{% endfor %}
-                          {% for row in teaser %}<span class="n">{{ row.name }}</span>{% for a in SKILL_AREAS %}{% set v = row.pcts[a] %}<span class="c" data-heat="{{ v if v is not none else '' }}">{{ v if v is not none else '' }}</span>{% endfor %}{% endfor %}
-                          {% if not teaser %}{% for n in range(4) %}<span class="n is-blank-n"><i></i></span>{% for a in SKILL_AREAS %}<span class="c"></span>{% endfor %}{% endfor %}{% endif %}
-                        </div>
-                      </div>
-                      <div class="mock-card">
-                        <p>{{ icon('chart') }}Before vs after</p>
-                        <div class="mock-bars">
-                          {% for g in gains[:5] %}<div><span>{{ short.get(g.a, g.a) }}</span><s><i style="width:{{ g.r1 }}%;background:#D4D4DA"></i><i style="width:{{ g.r2 }}%;background:#D3172B"></i></s><em>+{{ g.d }}%</em></div>{% endfor %}
-                          {% if not gains %}{% for a in SKILL_AREAS[:5] %}<div><span>{{ short.get(a, a) }}</span><s><i class="blank"></i><i class="blank"></i></s><em class="none">–</em></div>{% endfor %}{% endif %}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+      <div class="lp-tabs lp-rv" role="tablist" aria-label="Product features">
+        {% for ic, t, s in [('file-code', 'Reads the repo', 'Up to 8 key files'), ('corner', 'Asks like an examiner', 'Follow-ups at 3 or less'), ('grid', 'Batch heatmap', 'What to teach next'), ('chart', 'Round 1 vs Round 2', 'Proof training worked')] %}
+        <button class="lp-tab{{ ' is-on' if loop.first }}" role="tab" id="lp-t-{{ loop.index0 }}" aria-controls="lp-p-{{ loop.index0 }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %} type="button">{{ icon(ic) }}<span><b>{{ t }}</b><small>{{ s }}</small></span><i class="lp-tab-bar"></i></button>
+        {% endfor %}
+      </div>
+
+      <div class="lp-screens lp-rv" id="lp-screens">
+        <div class="lp-screen is-on" role="tabpanel" id="lp-p-0" aria-labelledby="lp-t-0" tabindex="0">
+          <div class="lp-win">
+            <div class="lp-win-bar"><i></i><i></i><i></i><span>Reading repo · github.com/student/capstone-shop</span></div>
+            <div class="lp-split">
+              <div class="lp-files">
+                {% for f, why, pick in [('README.md', 'Context', false), ('app/models.py', 'Databases', true), ('app/routes/orders.py', 'APIs', true), ('app/auth/views.py', 'Authentication', true), ('config/settings.py', 'Security', true), ('requirements.txt', 'Deployment', true), ('tests/test_cart.py', 'Skipped', false)] %}
+                <div class="{{ 'pick' if pick }}">{{ icon('check' if pick else 'minus') }}<span>{{ f }}</span><em>{{ why }}</em></div>
+                {% endfor %}
               </div>
-              {% if has_proof %}<div class="float-pill" aria-hidden="true">{{ icon('trending-up') }}Authentication {{ a1 }}% to {{ a2 }}%</div>{% endif %}
-              <div class="float-card" id="float-card" aria-hidden="true"><div class="float-in" id="float-in">
-                <div class="float-chips"><span class="f" id="fc-file">auth/views.py · login()</span><span id="fc-skill">Authentication</span></div>
-                <p class="float-q" id="fc-q">Why do you hash the password before saving it? What happens if the database leaks?</p>
-                <p class="float-a" id="fc-a">Plain text password store pannina, DB leak aana everyone's account open aagum. So bcrypt hash with salt.</p>
-                <div class="float-score"><b id="fc-n">4<small>/5</small></b><div class="segs is-set" id="fc-segs" data-score="4" style="--c:#16A34A"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span id="fc-l" style="color:#15803D">Good reasoning</span></div>
-              </div></div>
+              <div class="lp-note">
+                <p class="lp-note-k">What it picks</p>
+                <h3>Models, routes, auth and config first.</h3>
+                <p>Tests and boilerplate are skipped. Every question names the file it came from.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-screen" role="tabpanel" id="lp-p-1" aria-labelledby="lp-t-1" tabindex="0" hidden>
+          <div class="lp-win">
+            <div class="lp-win-bar"><i></i><i></i><i></i><span>Viva · question 3 of 5</span></div>
+            <div class="lp-chat">
+              <div class="lp-chips"><span class="lp-chip f">app/routes/cart.py · add()</span><span class="lp-chip">APIs</span></div>
+              <p class="lp-chat-q">What happens if a client sends quantity = -3 to this route?</p>
+              <div class="lp-chat-a">It will add to the cart I think.</div>
+              <div class="lp-chat-score"><b>2<small>/5</small></b><span class="lp-segs red"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span>Needs depth</span></div>
+              <div class="lp-chat-fu"><small>{{ icon('corner') }}Follow-up</small>Which status code do you return for bad input, and where do you check it?</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-screen" role="tabpanel" id="lp-p-2" aria-labelledby="lp-t-2" tabindex="0" hidden>
+          <div class="lp-win">
+            <div class="lp-win-bar"><i></i><i></i><i></i><span>Readiness heatmap · {{ bname }} · Round 1</span></div>
+            <div class="lp-heat-wrap">
+              <div class="lp-heat">
+                <span></span>{% for a in SKILL_AREAS %}<span class="h">{{ short.get(a, a) }}</span>{% endfor %}
+                {% if teaser %}{% for row in teaser %}<span class="n">{{ row.name }}</span>{% for a in SKILL_AREAS %}{% set v = row.pcts[a] %}<span class="c" data-heat="{{ v if v is not none else '' }}">{{ v if v is not none else '–' }}</span>{% endfor %}{% endfor %}
+                {% else %}{% for n in range(5) %}<span class="n blank"><i></i></span>{% for a in SKILL_AREAS %}<span class="c">–</span>{% endfor %}{% endfor %}{% endif %}
+              </div>
+              <p class="lp-heat-foot">{{ 'Round 1 · real scores, names hidden' if teaser else 'No vivas yet · cells fill in as students finish' }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-screen" role="tabpanel" id="lp-p-3" aria-labelledby="lp-t-3" tabindex="0" hidden>
+          <div class="lp-win">
+            <div class="lp-win-bar"><i></i><i></i><i></i><span>Before vs after · batch average · {{ bname }}</span></div>
+            <div class="lp-ba">
+              <div class="lp-ba-hero">
+                <p>Authentication readiness</p>
+                <div class="lp-ba-nums"><span>{{ a1 ~ '%' if has_proof else '–' }}</span>{{ icon('arrow-right') }}<span class="r">{{ a2 ~ '%' if has_proof else '–' }}</span></div>
+                <small>{{ ('Real averages from ' ~ stats.students ~ ' students.') if has_proof else 'Appears once a batch finishes both rounds.' }}</small>
+              </div>
+              <div class="lp-ba-list">
+                <div class="lp-ba-key"><span><i></i>Round 1 · baseline</span><span><i class="k2"></i>Round 2 · after training</span></div>
+                {% for g in gains[:5] %}<div class="lp-ba-row"><span>{{ g.a }}</span><s><i style="--w:{{ g.r1 }}%"></i><i class="r2" style="--w:{{ g.r2 }}%"></i></s><em>{{ '%+d'|format(g.d) }}</em></div>{% endfor %}
+                {% if not gains %}{% for a in SKILL_AREAS[:5] %}<div class="lp-ba-row"><span>{{ a }}</span><s><i class="blank"></i><i class="blank"></i></s><em>–</em></div>{% endfor %}{% endif %}
+              </div>
             </div>
           </div>
         </div>
@@ -104,181 +142,96 @@
     </div>
   </section>
 
-  <!-- BUILT FOR (generic labels, no logos) -->
-  <section class="strip l-wrap" aria-label="Built for">
-    <p class="strip-label">Built for placement training</p>
-    <ul class="for-row">
-      {% for ic, label in [('cap', 'Full-stack cohorts'), ('target', 'Placement cells'), ('book', 'Faculty mentors'), ('layers', 'Bootcamp trainers'), ('file-code', 'Final-year projects')] %}
-      <li>{{ icon(ic) }}{{ label }}</li>
-      {% endfor %}
-    </ul>
-  </section>
-
-  <!-- PRODUCT: three large feature rows -->
-  <section class="l-sec l-wrap" id="features">
-    <div class="sec-head">
-      <p class="l-eyebrow reveal">Product</p>
-      <h2 class="l-h2 reveal" style="--d:80ms">A viva panel for every student. <span class="dim">One screen for the trainer.</span></h2>
-    </div>
-
-    <div class="feat">
-      <div class="feat-copy reveal">
-        <span class="feat-ic">{{ icon('file-code') }}</span>
-        <h3>Questions about their code, not textbooks</h3>
-        <p>ProjectViva reads up to 8 key files of the student's public repo. Every question names the exact file it came from.</p>
-        <ul class="feat-list"><li>{{ icon('check') }}Picks models, routes, auth and config first</li><li>{{ icon('check') }}Skips tests and boilerplate</li></ul>
+  <!-- 4 · BENTO -->
+  <section class="lp-sec" id="features">
+    <div class="lp-wrap">
+      <div class="lp-head">
+        <p class="lp-eyebrow lp-rv">Built for the viva room</p>
+        <h2 class="lp-h2 lp-rv">Understand your code flow.<br><span class="lp-dim">Then prove it out loud.</span></h2>
       </div>
-      <div class="feat-vis reveal" style="--d:120ms">
-        <div class="win">
-          <div class="win-bar"><i></i><i></i><i></i><span>Reading repo · capstone-shop</span></div>
-          <div class="files">
-            {% for f, why, pick in [('README.md', 'Context', false), ('app/models.py', 'Databases', true), ('app/routes/orders.py', 'APIs', true), ('app/auth/views.py', 'Authentication', true), ('config/settings.py', 'Security', true), ('requirements.txt', 'Deployment', true), ('tests/test_cart.py', 'Skipped', false)] %}
-            <div class="{{ 'pick' if pick }}">{{ icon('check' if pick else 'minus') }}<span>{{ f }}</span><em>{{ why }}</em></div>
-            {% endfor %}
+      <div class="lp-bento">
+        <article class="lp-tile t-lang lp-rv">
+          <div><h3>English or Tanglish</h3><p>Scored on reasoning, not grammar.</p></div>
+          <div class="lp-bubbles" aria-hidden="true">
+            <p class="bq">Why is total_price stored on Order instead of being calculated?</p>
+            <p class="ba1">Price change aanaalum old order total maarakoodathu. So snapshot store pannrom.</p>
+            <p class="ba2">So past orders keep the price the customer actually paid.</p>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="feat is-flip">
-      <div class="feat-copy reveal">
-        <span class="feat-ic">{{ icon('corner') }}</span>
-        <h3>A real viva, with follow-ups</h3>
-        <p>Score 3 or less and the panel asks one sharper question, the way an examiner would. Answers can be in English or Tanglish.</p>
-        <ul class="feat-list"><li>{{ icon('check') }}Scored on reasoning, not grammar</li><li>{{ icon('check') }}A one-line reason with every score</li></ul>
-      </div>
-      <div class="feat-vis reveal" style="--d:120ms">
-        <div class="win win-chat">
-          <div class="win-bar"><i></i><i></i><i></i><span>Viva · question 3 of 5</span></div>
-          <div class="chat">
-            <div class="chat-chips"><span class="f">app/routes/cart.py · add()</span><span>APIs</span></div>
-            <p class="chat-q">What happens if a client sends quantity = -3 to this route?</p>
-            <div class="chat-a">It will add to the cart I think.</div>
-            <div class="chat-score"><b>2<small>/5</small></b><div class="segs is-set" style="--c:#D3172B"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span>Needs depth</span></div>
-            <div class="chat-fu"><small>{{ icon('corner') }}Follow-up</small>Which status code do you return for bad input, and where do you check it?</div>
+        </article>
+        <article class="lp-tile t-lock lp-rv">
+          <div><h3>Code never stored</h3><p>Public repos only. Read once, then discarded.</p></div>
+          <div class="lp-dissolve" aria-hidden="true">
+            <code><span>def login(req):</span><span>  user = find(req.email)</span><span>  if check(user, req.pw):</span><span>    return session(user)</span></code>
+            <span class="lockb">{{ icon('lock') }}</span>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="feat">
-      <div class="feat-copy reveal">
-        <span class="feat-ic">{{ icon('grid') }}</span>
-        <h3>One heatmap for the whole batch</h3>
-        <p>Students down the side, skill areas across the top. The red columns tell the trainer what to teach next.</p>
-        <ul class="feat-list"><li>{{ icon('check') }}Round 1 against Round 2, per skill area</li><li>{{ icon('check') }}Weakest areas ranked for the next session</li></ul>
-      </div>
-      <div class="feat-vis reveal" style="--d:120ms">
-        <div class="win">
-          <div class="win-bar"><i></i><i></i><i></i><span>Readiness heatmap · {{ bname }}</span></div>
-          <div class="l-heat">
-            <span></span>{% for a in SKILL_AREAS %}<span class="h">{{ short.get(a, a) }}</span>{% endfor %}
-            {% if teaser %}{% for row in teaser[:5] %}<span class="n">{{ row.name }}</span>{% for a in SKILL_AREAS %}{% set v = row.pcts[a] %}<span class="c" data-heat="{{ v if v is not none else '' }}">{{ v if v is not none else '' }}</span>{% endfor %}{% endfor %}
-            {% else %}{% for n in range(5) %}<span class="n is-blank-n"><i></i></span>{% for a in SKILL_AREAS %}<span class="c"></span>{% endfor %}{% endfor %}{% endif %}
-          </div>
-          <p class="l-heat-foot">{{ 'Round 1 · real scores' if teaser else 'No vivas yet · cells fill in as students finish' }}</p>
-        </div>
-      </div>
-    </div>
-
-    <ul class="trust">
-      <li class="reveal"><span class="t-ic">{{ icon('lock') }}</span><div><b>Public repos only</b><p>Read once, then discarded.</p></div></li>
-      <li class="reveal" style="--d:80ms"><span class="t-ic">{{ icon('shield') }}</span><div><b>Consent first</b><p>Every viva starts with consent.</p></div></li>
-      <li class="reveal" style="--d:160ms"><span class="t-ic">{{ icon('zap') }}</span><div><b>Honest errors</b><p>Slow AI? A Retry button. Never a made-up score.</p></div></li>
-    </ul>
-  </section>
-
-  <!-- PROOF: before / after -->
-  <section class="l-sec l-wrap" id="proof">
-    <div class="sec-head">
-      <p class="l-eyebrow reveal">Results · {{ bname }}</p>
-      <h2 class="l-h2 reveal" style="--d:80ms">Find what the whole batch doesn't know. <span class="dim">Prove the training fixed it.</span></h2>
-    </div>
-    <div class="proof">
-      <div class="proof-hero reveal">
-        <p class="proof-lbl">Authentication readiness · batch average</p>
-        {% if has_proof %}
-        <div class="proof-nums">
-          <span class="proof-num before"><span data-count="{{ a1 }}">{{ a1 }}</span>%</span>
-          <span class="proof-arrow">{{ icon('arrow-right') }}</span>
-          <span class="proof-num after"><span data-count="{{ a2 }}" data-dur="1600">{{ a2 }}</span>%</span>
-        </div>
-        <p class="proof-gain">{{ icon('trending-up') }}{{ '%+d'|format(a2 - a1) }} points from Round 1 to Round 2</p>
-        <p class="proof-note">Real averages from {{ stats.students }} students.</p>
-        {% else %}
-        <div class="proof-nums"><span class="proof-num before">–</span><span class="proof-arrow">{{ icon('arrow-right') }}</span><span class="proof-num after is-blank-num">–</span></div>
-        <p class="proof-note">Appears once a batch finishes both rounds.</p>
-        {% endif %}
-      </div>
-      <div class="proof-list reveal" style="--d:120ms">
-        <div class="proof-key"><span><i class="k1"></i>Round 1 · baseline</span><span><i class="k2"></i>Round 2 · after training</span></div>
-        {% if not gains %}{% for a in SKILL_AREAS[:5] %}<div class="proof-row"><span>{{ a }}</span><s><i class="r1 is-blank"></i><i class="r2 is-blank"></i></s><em class="none">–</em></div>{% endfor %}{% endif %}
-        {% for g in gains[:5] %}
-        <div class="proof-row"><span>{{ g.a }}</span><s><i class="r1" style="--w:{{ g.r1 }}%;--d:{{ loop.index0 * 90 }}ms"></i><i class="r2" style="--w:{{ g.r2 }}%;--d:{{ loop.index0 * 90 + 150 }}ms"></i></s><em>+{{ g.d }}%</em></div>
-        {% endfor %}
+        </article>
+        <article class="lp-tile t-file lp-rv">
+          <div><h3>Every question names its file</h3><p>No textbook questions. Only your code.</p></div>
+          <div class="lp-tree" aria-hidden="true"><span>app/</span><span class="in">models.py</span><span class="in hot">auth/views.py <em>Q2</em></span><span class="in">routes/orders.py</span></div>
+        </article>
+        <article class="lp-tile t-fu lp-rv">
+          <span class="lp-t-ic" aria-hidden="true">{{ icon('corner') }}</span>
+          <h3>Sharper follow-ups</h3><p>Score 3 or less and the panel digs one level deeper.</p>
+        </article>
+        <article class="lp-tile t-consent lp-rv">
+          <span class="lp-toggle" aria-hidden="true"><i></i></span>
+          <h3>Consent first</h3><p>Every viva starts with the student's consent.</p>
+        </article>
+        <article class="lp-tile t-err lp-rv">
+          <span class="lp-retry" aria-hidden="true">{{ icon('rotate') }}Retry</span>
+          <h3>Honest errors</h3><p>Slow AI gets a Retry button. Never a made-up score.</p>
+        </article>
       </div>
     </div>
   </section>
 
-  <!-- HOW IT WORKS: three steps -->
-  <section class="l-sec l-wrap" id="how">
-    <div class="sec-head">
-      <p class="l-eyebrow reveal">How it works</p>
-      <h2 class="l-h2 reveal" style="--d:80ms">Three minutes for a student. <span class="dim">One screen for the trainer.</span></h2>
-    </div>
-    <ol class="l-steps">
-      <li class="step reveal">
-        <p class="step-k">01</p><h3>Paste a public repo</h3><p class="step-p">No login needed.</p>
-        <div class="ui">
-          <div class="ui-input">{{ icon('git-branch') }}<span>github.com/student/capstone-shop</span></div>
-          <div class="ui-files">{% for f in ['app/models.py', 'app/routes/orders.py', 'app/auth/views.py'] %}<div>{{ icon('check') }}{{ f }}</div>{% endfor %}</div>
-        </div>
-      </li>
-      <li class="step reveal" style="--d:100ms">
-        <p class="step-k">02</p><h3>Face the viva</h3><p class="step-p">5 questions on your own code.</p>
-        <div class="ui">
-          <div class="chat-chips"><span class="f">app/models.py · Order</span></div>
-          <p class="ui-q">Why is total_price stored on Order instead of being calculated?</p>
-        </div>
-      </li>
-      <li class="step reveal" style="--d:200ms">
-        <p class="step-k">03</p><h3>See readiness</h3><p class="step-p">A score per skill area.</p>
-        <div class="ui ui-bars">
-          {% if not gains %}{% for a in SKILL_AREAS[:3] %}<div><span>{{ a }}</span><s></s><b class="none">–</b></div>{% endfor %}{% endif %}
-          {% for g in gains[:3] %}<div><span>{{ g.a }}</span><s><i style="--w:{{ g.r2 }}%;background:{{ '#16A34A' if g.r2 >= 70 else '#E8930C' if g.r2 >= 50 else '#D3172B' }}"></i></s><b>{{ g.r2 }}%</b></div>{% endfor %}
-        </div>
-      </li>
-    </ol>
-
-    <!-- CTA -->
-    <div class="cta reveal">
-      <h2 class="l-h2">Your project. Your answers. <span class="dim">Your readiness.</span></h2>
-      <p class="l-p">Five questions. About five minutes.</p>
-      <div class="hero-cta">
-        <a href="{{ url_for('student_start') }}" class="btn btn-lg l-btn-1">Start my viva {{ icon('arrow-right', 'ic-arrow') }}</a>
-        <a href="{{ url_for('auth.login') }}" class="btn btn-lg l-btn-2">Trainer login</a>
+  <!-- 5 · HOW: three steps + trust notes -->
+  <section class="lp-sec" id="how">
+    <div class="lp-wrap">
+      <div class="lp-head">
+        <p class="lp-eyebrow lp-rv">How it works</p>
+        <h2 class="lp-h2 lp-rv">Three minutes for a student.<br><span class="lp-dim">One screen for the trainer.</span></h2>
       </div>
+      <ol class="lp-steps">
+        <li class="lp-rv"><span class="lp-num">01</span><h3>Paste a public repo</h3><p>No login needed.</p><div class="lp-mini">{{ icon('git-branch') }}github.com/you/project</div></li>
+        <li class="lp-rv"><span class="lp-num">02</span><h3>Face the viva</h3><p>Five questions on your own code, with follow-ups.</p><div class="lp-mini"><span class="lp-chip f">app/models.py · Order</span></div></li>
+        <li class="lp-rv"><span class="lp-num">03</span><h3>See readiness</h3><p>A score per skill area, and what to revise.</p><div class="lp-mini"><span class="lp-segs wide"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></div></li>
+      </ol>
+      <ul class="lp-trust">
+        <li class="lp-rv">{{ icon('lock') }}<span><b>Public repos only.</b> Read once, then discarded.</span></li>
+        <li class="lp-rv">{{ icon('shield') }}<span><b>Consent first.</b> Every viva starts with it.</span></li>
+        <li class="lp-rv">{{ icon('zap') }}<span><b>Honest errors.</b> A Retry button, never a made-up score.</span></li>
+      </ul>
     </div>
   </section>
 
-  <footer class="l-foot">
-    <div class="l-wrap">
-      <div class="l-foot-grid">
-        <div>
-          <a href="{{ url_for('index') }}" class="brand">{{ logo(26) }}<span>ProjectViva</span></a>
-          <p class="l-foot-tag">From individual AI practice to institute-wide placement readiness.</p>
-        </div>
-        <div><h4>Product</h4><ul><li><a href="{{ url_for('student_start') }}">Student viva</a></li><li><a href="{{ url_for('auth.login') }}">Trainer login</a></li></ul></div>
-        <div><h4>Privacy</h4><ul><li>Public repos only</li><li>Code never stored</li><li>Consent before every viva</li></ul></div>
+  <!-- 6 · FINAL CTA -->
+  <section class="lp-cta" aria-labelledby="lp-cta-h">
+    <div class="lp-cta-bg" aria-hidden="true"></div>
+    <div class="lp-wrap lp-cta-in lp-rv">
+      <h2 id="lp-cta-h" class="lp-h-cta">Your project.<br>Your answers.</h2>
+      <p>Five questions. About five minutes.</p>
+      <div class="lp-ctas">
+        <a href="{{ url_for('student_start') }}" class="lp-btn lp-btn-lg">Start my viva {{ icon('arrow-right', 'lp-arr') }}</a>
+        <a href="{{ url_for('auth.login') }}" class="lp-btn lp-btn-lg lp-btn-light">Trainer login</a>
       </div>
-      <div class="l-foot-bottom"><span>ProjectViva · ideathon prototype</span><span>{{ stats.students }} students · {{ stats.vivas }} vivas · {{ stats.areas }} skill areas</span></div>
     </div>
-  </footer>
+  </section>
 </main>
+
+<footer class="lp-foot">
+  <div class="lp-wrap lp-foot-in">
+    <a href="{{ url_for('index') }}" class="lp-brand" aria-label="ProjectViva home">{{ logo(24) }}<span>ProjectViva</span></a>
+    <nav aria-label="Footer"><a href="{{ url_for('student_start') }}">Student viva</a><a href="{{ url_for('auth.login') }}">Trainer login</a></nav>
+    <p>{{ stats.students }} students · {{ stats.vivas }} vivas · {{ stats.areas }} skill areas</p>
+  </div>
+  <div class="lp-wrap lp-foot-bottom"><span>Public repos only · Code never stored · Consent before every viva</span><span>Ideathon prototype</span></div>
+</footer>
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
 <script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
+<script type="module" src="{{ url_for('static', filename='js/landing-scene.js') }}"></script>
 {% endblock %}

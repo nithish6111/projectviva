@@ -1,64 +1,111 @@
-/* ProjectViva landing: product stage fit + tilt-to-flat on scroll, calm viva card crossfade. GSAP / ScrollTrigger are optional: if the CDN fails,
-   the page still renders fully (everything visible, no motion). */
+/* ProjectViva landing: nav, pinned hero + statements (GSAP ScrollTrigger), product tabs, reveals, tile spotlight.
+   The 3D hero lives in landing-scene.js and reads window.PVL.heroP for its scroll progress.
+   Without GSAP, or with reduced motion, the page falls back to a static layout with everything visible. */
 (function () {
   'use strict';
-  var PV = window.PV || {}, RM = !!PV.reducedMotion;
+  var root = document.documentElement;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var PVL = window.PVL = window.PVL || { heroP: 0 };
+  function isStatic() { return root.classList.contains('lp-static'); }
+  function goStatic() { root.classList.remove('lp-anim'); root.classList.add('lp-static'); }
 
-  /* ---- Nav: solid background once scrolled ---- */
-  var nav = $('#l-nav');
-  function onScroll() { nav.classList.toggle('is-scrolled', window.scrollY > 12); }
+  /* ---- nav: solid once scrolled ---- */
+  var nav = $('#lp-nav');
+  function onScroll() { nav.classList.toggle('is-solid', window.scrollY > 24); }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
-  /* ---- Product stage: scale the 1120px design to the available width (no overflow) ---- */
-  var fit = $('#stage-fit');
-  function fitStage() { if (fit) fit.style.setProperty('--s', Math.min(1, fit.clientWidth / 1120).toFixed(4)); }
-  fitStage(); window.addEventListener('resize', fitStage);
-
-  /* ---- Heat colours in the mockup + mini heat (app.js paints [data-heat]; re-run for safety) ---- */
-  if (PV.paintHeat) PV.paintHeat();
-
-  /* ---- Floating viva card: a calm crossfade between three example questions ---- */
-  (function vivaPreview() {
-    var inner = $('#float-in'), segs = $('#fc-segs'); if (RM || !inner || !segs) return;
-    var ex = [
-      { f: 'auth/views.py · login()', s: 'Authentication', q: 'Why do you hash the password before saving it? What happens if the database leaks?',
-        a: "Plain text password store pannina, DB leak aana everyone's account open aagum. So bcrypt hash with salt.", sc: 4, l: 'Good reasoning', c: '#15803D' },
-      { f: 'app/models.py · Order', s: 'Databases', q: 'Why is total_price stored on Order instead of being calculated?',
-        a: 'It keeps the price the customer paid, so old orders do not change when the product is updated.', sc: 5, l: 'Excellent', c: '#15803D' },
-      { f: 'app/routes/cart.py · add()', s: 'APIs', q: 'What happens if the client sends quantity = -3 to this route?',
-        a: 'It will add to the cart I think.', sc: 2, l: 'Follow-up asked', c: '#C8102E' }
-    ], i = 0, timer;
-    function show(e) {
-      $('#fc-file').textContent = e.f; $('#fc-skill').textContent = e.s; $('#fc-q').textContent = e.q; $('#fc-a').textContent = e.a;
-      $('#fc-n').innerHTML = e.sc + '<small>/5</small>'; $('#fc-l').textContent = e.l; $('#fc-l').style.color = e.c;
-      segs.style.setProperty('--c', e.sc >= 4 ? '#16A34A' : e.sc === 3 ? '#E8930C' : '#E11D2E');
-      $$('i', segs).forEach(function (s, k) { s.classList.toggle('on', k < e.sc); });
+  /* ---- tabs: click, arrow keys, auto-advance with a red progress line ---- */
+  function tabs() {
+    var list = $$('.lp-tab'), wrap = $('#lp-screens'); if (!list.length) return;
+    var cur = 0, DUR = 6000, start = performance.now(), paused = false, auto = !isStatic(), inView = false;
+    function show(i, focus) {
+      list.forEach(function (t, k) {
+        var on = k === i, p = $('#lp-p-' + k);
+        t.classList.toggle('is-on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1;
+        t.style.setProperty('--p', on && !auto ? 1 : 0);
+        p.hidden = !on;
+        if (on && !isStatic()) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
+      });
+      cur = i; start = performance.now(); if (focus) list[i].focus();
     }
-    function next() {
-      inner.classList.add('is-out');
-      setTimeout(function () { i = (i + 1) % ex.length; show(ex[i]); inner.classList.remove('is-out'); }, 700);
+    function stopAuto() { auto = false; list[cur].style.setProperty('--p', 1); }
+    list.forEach(function (t, k) {
+      t.addEventListener('click', function () { stopAuto(); show(k); });
+      t.addEventListener('keydown', function (e) {
+        var n = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (n) { e.preventDefault(); stopAuto(); show((cur + n + list.length) % list.length, true); }
+      });
+    });
+    show(0);
+    if (!auto) return;
+    [wrap, $('.lp-tabs')].forEach(function (el) {
+      el.addEventListener('pointerenter', function () { paused = true; });
+      el.addEventListener('pointerleave', function () { paused = false; });
+    });
+    var last = performance.now(), prog = 0;
+    function step(now) {
+      var dt = now - last; last = now;
+      if (auto) {
+        if (!paused && inView) prog += dt / DUR;
+        list[cur].style.setProperty('--p', Math.min(1, prog).toFixed(4));
+        if (prog >= 1) { prog = 0; show((cur + 1) % list.length); }
+        requestAnimationFrame(step);
+      }
     }
-    function start() { if (!timer) timer = setInterval(next, 7000); }
-    function stop() { clearInterval(timer); timer = null; }
-    if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { e[0].isIntersecting ? start() : stop(); }).observe(inner);
-    else start();
-  })();
-
-  /* ---- Hero entrance: opacity + small rise, once ---- */
-  if (!RM) {
-    $$('[data-hero]').forEach(function (el, k) { el.style.setProperty('--hd', (k * 90) + 'ms'); });
-    var st = $('#stage'); if (st) st.style.setProperty('--hd', '420ms');
-    document.body.classList.add('js-hero');
-    requestAnimationFrame(function () { requestAnimationFrame(function () { document.body.classList.add('lp-in'); }); });
+    new IntersectionObserver(function (es) { inView = es[0].isIntersecting; }, { threshold: .35 }).observe(wrap);
+    requestAnimationFrame(step);
   }
 
-  /* ---- Dashboard tilt-to-flat on scroll (GSAP optional) ---- */
-  if (RM || !window.gsap || !window.ScrollTrigger) return;
-  gsap.registerPlugin(ScrollTrigger);
-  gsap.fromTo('#stage-tilt', { rotateX: 12, scale: .96 }, { rotateX: 0, scale: 1, ease: 'none',
-    scrollTrigger: { trigger: '#stage', start: 'top 92%', end: 'top 20%', scrub: 1 } });
-  gsap.to('#float-card', { y: -24, ease: 'none', scrollTrigger: { trigger: '#stage', start: 'top 70%', end: 'bottom top', scrub: 1 } });
-  if ($('.float-pill')) gsap.to('.float-pill', { y: -40, ease: 'none', scrollTrigger: { trigger: '#stage', start: 'top 70%', end: 'bottom top', scrub: 1 } });
+  /* ---- reveals + bento spotlight ---- */
+  function reveal() {
+    var els = $$('.lp-rv');
+    if (isStatic() || !('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+    $$('.lp-bento .lp-tile').forEach(function (t, i) { t.style.setProperty('--d', (i % 3) * 90 + 'ms'); });
+    $$('.lp-steps li, .lp-trust li').forEach(function (t, i) { t.style.setProperty('--d', (i % 3) * 110 + 'ms'); });
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: .12 });
+    els.forEach(function (e) { io.observe(e); });
+  }
+  function spot() {
+    if (isStatic()) return;
+    $$('.lp-tile').forEach(function (t) {
+      t.addEventListener('pointermove', function (e) {
+        var r = t.getBoundingClientRect();
+        t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
+  }
+
+  /* ---- scroll story: hero pin (glyphs lock into a shell), then statements one at a time ---- */
+  function story() {
+    if (isStatic()) return;
+    if (!window.gsap || !window.ScrollTrigger) { goStatic(); $$('.lp-rv').forEach(function (e) { e.classList.add('in'); }); return; }
+    gsap.registerPlugin(ScrollTrigger);
+    gsap.timeline({ scrollTrigger: { trigger: '#hero', start: 'top top', end: '+=70%', pin: true, scrub: true,
+      onUpdate: function (st) { PVL.heroP = st.progress; } } })
+      .to('.lp-hero-copy', { y: -60, opacity: 0, ease: 'power1.in', duration: .4 }, .6)
+      .to('.lp-cue', { opacity: 0, duration: .1 }, 0);
+
+    var sts = $$('.lp-st'), bars = $$('.lp-st-track i');
+    var tl = gsap.timeline({ scrollTrigger: { trigger: '#statements', start: 'top top', end: '+=' + (sts.length * 70) + '%', pin: true, scrub: .6 } });
+    sts.forEach(function (el, i) {
+      var at = i * 1.6;
+      /* the first statement enters on its inner span, so its exit (on the <p>) never fights the entrance tween */
+      if (i === 0) { gsap.set(el, { opacity: 1 }); gsap.fromTo(el.firstElementChild, { opacity: 0, y: 90, scale: .94 }, { opacity: 1, y: 0, scale: 1, ease: 'power2.out',
+        scrollTrigger: { trigger: '#statements', start: 'top 85%', end: 'top 15%', scrub: .6 } }); }
+      else tl.fromTo(el, { opacity: 0, y: 70, scale: .94 }, { opacity: 1, y: 0, scale: 1, duration: .8, ease: 'power2.out' }, at);
+      tl.to(bars[i], { '--f': 1, duration: 1.4, ease: 'none' }, at);
+      if (i < sts.length - 1) tl.fromTo(el, { opacity: 1, y: 0, scale: 1 }, { opacity: 0, y: -70, scale: 1.04, duration: .45, ease: 'power2.in', immediateRender: false }, at + 1.05);
+    });
+    tl.to({}, { duration: .4 });
+    /* final CTA light rises as it comes in */
+    gsap.fromTo('.lp-cta-bg', { opacity: .35, scale: 1.08 }, { opacity: 1, scale: 1, ease: 'none',
+      scrollTrigger: { trigger: '.lp-cta', start: 'top bottom', end: 'center center', scrub: true } });
+    window.addEventListener('load', function () { ScrollTrigger.refresh(); });
+  }
+
+  tabs(); reveal(); spot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', story); else story();
 })();
