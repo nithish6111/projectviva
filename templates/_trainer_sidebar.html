@@ -1,0 +1,50 @@
+{# Trainer left sidebar (desktop) + horizontal sub-nav (mobile).
+   Expects: ep (endpoint name); optional `batch` when inside a batch dashboard, `tx_batch` on a batch tool page. #}
+{% from "_ui.html" import icon %}
+<aside class="sidebar no-print" aria-label="Trainer navigation">
+  <div>
+    <p class="side-label">Workspace</p>
+    <a href="{{ url_for('trainer') }}" class="side-link {{ 'is-on' if ep == 'trainer' }}">{{ icon('home') }}Home</a>
+    <a href="{{ url_for('trainer_x.institute') }}" class="side-link {{ 'is-on' if ep == 'trainer_x.institute' }}">{{ icon('globe') }}Institute view</a>
+    <a href="{{ url_for('student_start') }}" class="side-link">{{ icon('cap') }}Student viva page</a>
+  </div>
+  {% if batch %}
+  <div>
+    <p class="side-label truncate" title="{{ batch.name }}">{{ batch.name }}</p>
+    <a href="#overview" class="side-link is-on" data-spy="overview">{{ icon('layers') }}Overview</a>
+    <a href="#heatmap" class="side-link" data-spy="heatmap">{{ icon('grid') }}Heatmap</a>
+    <a href="#compare" class="side-link" data-spy="compare">{{ icon('chart') }}Before vs after</a>
+    <a href="#weak" class="side-link" data-spy="weak">{{ icon('flame') }}Top weaknesses</a>
+    <a href="#students" class="side-link" data-spy="students">{{ icon('users') }}Students<span class="count">{{ batch.students|length }}</span></a>
+  </div>
+  {% endif %}
+  {% set txb = batch or tx_batch %}{% if txb %}
+  <div>
+    <p class="side-label">{{ 'Batch tools' if batch else txb.name }}</p>
+    {% if not batch %}<a href="{{ url_for('trainer_batch', batch_id=txb.id) }}" class="side-link">{{ icon('layers') }}Batch dashboard</a>{% endif %}
+    <a href="{{ url_for('trainer_x.misconceptions', batch_id=txb.id) }}" class="side-link {{ 'is-on' if ep == 'trainer_x.misconceptions' }}">{{ icon('message') }}Misconceptions</a>
+    <a href="{{ url_for('trainer_x.leaderboard', batch_id=txb.id) }}" class="side-link {{ 'is-on' if ep == 'trainer_x.leaderboard' }}">{{ icon('award') }}Most improved</a>
+    <a href="{{ url_for('trainer_x.review', batch_id=txb.id) }}" class="side-link {{ 'is-on' if ep == 'trainer_x.review' }}">{{ icon('clipboard') }}Question review</a>
+    <a href="{{ url_for('trainer_plan', batch_id=txb.id) }}" class="side-link {{ 'is-on' if ep == 'trainer_plan' }}">{{ icon('book') }}Training plan</a>
+  </div>
+  {% endif %}
+  <div class="mt-auto grid gap-3">
+    <p class="side-note">{{ icon('shield') }}<span>Only questions, answers and scores are stored. Student code is never saved.</span></p>
+    {% if current_trainer %}
+    <div class="side-user"><span class="avatar-sm" aria-hidden="true">{{ (current_trainer.name.split()|map('first')|join(''))[:2]|upper }}</span>
+      <p><b>{{ current_trainer.name }}</b><span>{{ current_trainer.email }}</span></p></div>
+    {% endif %}
+  </div>
+</aside>
+{% if batch %}
+<nav class="subnav no-print" aria-label="Sections">
+  <a href="#overview">Overview</a><a href="#heatmap">Heatmap</a><a href="#compare">Before vs after</a><a href="#weak">Weaknesses</a><a href="#students">Students</a>
+</nav>
+{% elif txb %}
+<nav class="subnav no-print" aria-label="Batch tools">
+  <a href="{{ url_for('trainer_batch', batch_id=txb.id) }}">Dashboard</a>
+  <a href="{{ url_for('trainer_x.misconceptions', batch_id=txb.id) }}" class="{{ 'is-on' if ep == 'trainer_x.misconceptions' }}">Misconceptions</a>
+  <a href="{{ url_for('trainer_x.leaderboard', batch_id=txb.id) }}" class="{{ 'is-on' if ep == 'trainer_x.leaderboard' }}">Most improved</a>
+  <a href="{{ url_for('trainer_x.review', batch_id=txb.id) }}" class="{{ 'is-on' if ep == 'trainer_x.review' }}">Question review</a>
+</nav>
+{% endif %}

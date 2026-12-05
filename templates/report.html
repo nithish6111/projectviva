@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, project_card %}
+{% block title %}Readiness report · {{ sess.student.name }} · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">{% endblock %}
+{% block crumbs %}<span>{{ sess.student.batch.name }}</span>{{ icon('chevron-right') }}<span class="cur">{{ sess.student.name }} · Report</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse"></span>Round {{ sess.round_no }} · complete</span>{% endblock %}
+{# Errors only; the last "Score X/5" flash is already visible in the answer paper below. #}
+{% block flashes %}{% for m in get_flashed_messages(category_filter=['error']) %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ m }}</span></div>{% endfor %}{% endblock %}
+
+{% block content %}
+{% set b = overall|band %}
+{% set verdict = {'green': 'Placement ready', 'amber': 'Getting there', 'red': 'Needs work', 'none': 'Not assessed'}[b] %}
+{% set ring_c = {'green': '#16A34A', 'amber': '#E8930C', 'red': '#D3172B', 'none': '#8A8A94'}[b] %}
+{% set bar_c = {'green': '#16A34A', 'amber': '#E8930C', 'red': '#D3172B', 'none': '#A1A1AA'} %}
+{# Where this student sits in the batch for the same round (read-only, from existing relationships) #}
+{% set ns = namespace(peers=0, below=0, sum=0, cnt=0) %}
+{% for st in sess.student.batch.students %}{% for s in st.sessions if s.status == 'done' and s.round_no == sess.round_no and s.id != sess.id %}
+  {% set ns.peers = ns.peers + 1 %}{% if s.overall() < overall %}{% set ns.below = ns.below + 1 %}{% endif %}
+{% endfor %}{% endfor %}
+{% set ahead = ((ns.below / ns.peers) * 100)|round|int if ns.peers else None %}
+{% for q in sess.questions if q.score is not none %}{% set ns.sum = ns.sum + q.score %}{% set ns.cnt = ns.cnt + 1 %}{% endfor %}
+{% set strong = assessed|dictsort(by='value', reverse=true)|selectattr('1', 'ge', 70)|list %}
+{% set first_weak = weak[0] if weak else (tips[0].area if tips else None) %}
+
+<header class="sv-head">
+  <div>
+    <p class="sv-kicker"><i></i>Readiness report · Round {{ sess.round_no }} {{ '(baseline)' if sess.round_no == 1 else '(after training)' }}</p>
+    <h1 class="sv-title">{{ sess.student.name }}</h1>
+    <p class="sv-meta">
+      <span>{{ icon('users') }}{{ sess.student.batch.name }}</span>
+      {% if sess.created_at %}<span class="tnum">{{ sess.created_at.strftime('%d %b %Y') }}</span>{% endif %}
+      {% if sess.repo_url %}<span class="mono">{{ icon('git-branch') }}{{ sess.repo_url.replace('https://github.com/', '') }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2 no-print">
+    <button type="button" onclick="window.print()" class="btn btn-secondary">{{ icon('printer') }}Print</button>
+    <a href="{{ url_for('student_start', batch=sess.student.batch.name, round=2 if sess.round_no == 1 else sess.round_no) }}" class="btn btn-primary">New viva {{ icon('arrow-right', 'ic-arrow') }}</a>
+  </div>
+</header>
+
+<!-- Result -->
+<section class="sv-panel card-raised sv-hero reveal" aria-label="Overall result">
+  <div class="sv-ring" data-ring="{{ overall }}" role="img" aria-label="Overall readiness {{ overall }} percent">
+    <svg viewBox="0 0 184 184"><circle class="track" cx="92" cy="92" r="80" fill="none" stroke-width="10"/><circle class="val" cx="92" cy="92" r="80" fill="none" stroke="{{ ring_c }}" stroke-width="10" stroke-linecap="round"/></svg>
+    <div class="sv-ring-l"><div><p class="sv-ring-n"><span data-count="{{ overall }}">{{ overall }}</span><span class="pct">%</span></p><p class="sv-ring-s">Readiness</p></div></div>
+  </div>
+  <div class="min-w-0">
+    <span class="sv-verdict tone-{{ b }}"><i></i>{{ verdict }}</span>
+    <h2 class="sv-hero-t">
+      {% if b == 'green' %}You can defend this project. Keep it sharp.
+      {% elif b == 'amber' %}A solid base. {{ weak|length }} area{{ '' if weak|length == 1 else 's' }} still need{{ 's' if weak|length == 1 }} work.
+      {% elif b == 'red' %}Start with {{ first_weak }}. Small fixes move this score fast.
+      {% else %}No answers were scored in this viva.{% endif %}
+    </h2>
+    <p class="sv-hero-d">Your score is the average of the skill areas your questions covered. Areas under 60% are marked weak. Revise them below, then practise on your own code.</p>
+    <dl class="sv-stats">
+      <div class="sv-stat"><dt>Average answer</dt><dd>{{ '%.1f'|format(ns.sum / ns.cnt) if ns.cnt else '–' }}<small>/5</small></dd></div>
+      <div class="sv-stat"><dt>Areas covered</dt><dd>{{ assessed|length }}<small>of {{ SKILL_AREAS|length }}</small></dd></div>
+      <div class="sv-stat"><dt>Weak areas</dt><dd>{{ weak|length }}</dd></div>
+      <div class="sv-stat"><dt>In your batch</dt><dd>{% if ahead is not none %}{{ ahead }}%<small>behind you</small>{% else %}<small class="!ml-0">First this round</small>{% endif %}</dd></div>
+    </dl>
+  </div>
+</section>
+
+{% if sess.project() %}
+<!-- What step 1 understood the project to be (summary only, no code) -->
+<div class="mt-6 reveal">{{ project_card(sess.project()) }}</div>
+{% endif %}
+
+<!-- Next actions -->
+<div class="sv-sec-h no-print"><h2 class="sv-sec-t">What to do next</h2></div>
+<nav class="sv-next no-print" aria-label="Next steps">
+  <a href="{{ url_for('student_extra.trace', session_id=sess.id) }}" class="is-key">
+    <span class="sv-next-ic">{{ icon('layers') }}</span>
+    <span class="sv-next-t">Trace the flow {{ icon('arrow-right') }}</span>
+    <span class="sv-next-d">Put one of your project's key flows in order.</span>
+  </a>
+  <a href="{{ url_for('student_extra.practice', session_id=sess.id) }}">
+    <span class="sv-next-ic">{{ icon('target') }}</span>
+    <span class="sv-next-t">Practice{% if first_weak %} {{ first_weak }}{% endif %} {{ icon('arrow-right') }}</span>
+    <span class="sv-next-d">3 questions on your weakest area. Does not count.</span>
+  </a>
+  <a href="{{ url_for('student_card', session_id=sess.id) }}">
+    <span class="sv-next-ic">{{ icon('award') }}</span>
+    <span class="sv-next-t">Readiness card {{ icon('arrow-right') }}</span>
+    <span class="sv-next-d">A verified one-page card with a QR code.</span>
+  </a>
+  <a href="{{ url_for('student_progress', student_id=sess.student_id) }}">
+    <span class="sv-next-ic">{{ icon('trending-up') }}</span>
+    <span class="sv-next-t">Your progress {{ icon('arrow-right') }}</span>
+    <span class="sv-next-d">Every round, and how each area moved.</span>
+  </a>
+</nav>
+
+<div class="sv-grid2">
+  <div class="sv-col">
+    <section class="sv-panel reveal">
+      <div class="sv-panel-h"><p class="sv-panel-t">{{ icon('chart') }}Score by skill area</p><span class="sv-legend"><i></i>60% line</span></div>
+      <div class="sv-panel-b">
+        {% for a in SKILL_AREAS %}
+        {% set v = assessed[a] if assessed[a] is defined else None %}
+        <div class="sv-bar {{ 'is-na' if v is none }}">
+          <p class="sv-bar-n">{{ a }}</p>
+          <div class="sv-bar-t bar"><i {% if v is not none %}data-w="{{ v }}" data-color="{{ bar_c[v|band] }}" style="transition-delay: {{ loop.index0 * 60 }}ms"{% endif %}></i></div>
+          <p class="sv-bar-v tone-{{ v|band if v is not none else 'none' }}">{{ v ~ '%' if v is not none else 'Not asked' }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% if assessed|length >= 3 %}
+    <section class="sv-panel reveal">
+      <div class="sv-panel-h"><p class="sv-panel-t">{{ icon('target') }}Skill shape</p><span class="sv-aside-note">Further out is better</span></div>
+      <div class="sv-panel-b"><div class="sv-chart"><canvas id="skills" aria-label="Radar chart of readiness per skill area"></canvas></div></div>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="sv-col">
+    <section class="sv-panel reveal" style="--d:80ms">
+      <div class="sv-panel-h"><p class="sv-panel-t">{{ icon('award') }}Strengths</p></div>
+      <div class="sv-panel-b sv-sw">
+        {% for a, v in strong %}<div class="sv-sw-row is-good"><span>{{ icon('check') }}{{ a }}</span><b>{{ v }}%</b></div>
+        {% else %}<p class="sv-sw-none">No area reached 70% yet. Your strongest so far will show here.</p>{% endfor %}
+      </div>
+    </section>
+    <section class="sv-panel reveal" style="--d:120ms">
+      <div class="sv-panel-h"><p class="sv-panel-t">{{ icon('alert') }}Weak areas</p><span class="sv-aside-note">Below 60%</span></div>
+      <div class="sv-panel-b sv-sw">
+        {% for a in weak %}<div class="sv-sw-row is-weak"><span>{{ icon('target') }}{{ a }}</span><b>{{ assessed[a] }}%</b></div>
+        {% else %}<p class="sv-sw-none flex items-center gap-2"><span class="text-green-700">{{ icon('check') }}</span>No area below 60%. Well defended.</p>{% endfor %}
+      </div>
+    </section>
+    <section class="sv-panel reveal" style="--d:160ms">
+      <div class="sv-panel-h"><p class="sv-panel-t">{{ icon('clipboard') }}{{ tips|length }} things to revise</p><span class="sv-aside-note tnum" id="rev-count">0 of {{ tips|length }} done</span></div>
+      <div class="sv-panel-b sv-rev" data-key="pv-rev-{{ sess.id }}">
+        {% for t in tips %}
+        <label class="check-card">
+          <input type="checkbox">
+          <span class="box">{{ icon('check') }}</span>
+          <span class="sv-rev-t"><b>{{ t.area }}</b>{{ t.tip }}</span>
+        </label>
+        {% else %}<p class="sv-sw-none">Nothing to revise: no area was scored.</p>{% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Answer paper -->
+<div class="sv-sec-h"><h2 class="sv-sec-t">Answer paper</h2>{% if sess.questions %}<span class="sv-aside-note">{{ sess.questions|length }} questions</span>{% endif %}</div>
+{% if sess.questions %}
+<div class="sv-paper">
+  {% for q in sess.questions %}
+  {% set tone = 'none' if q.score is none else 'green' if q.score >= 4 else 'amber' if q.score == 3 else 'red' %}
+  <article class="sv-panel sv-pq reveal" style="--d:{{ loop.index0 * 40 }}ms">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2"><span class="qnum">Q{{ loop.index }}</span><span class="chip chip-file">{{ icon('file-code') }}<span>{{ q.file }}</span></span>{% if q.feature %}<span class="chip chip-feature">{{ icon('target') }}<span>{{ q.feature }}</span></span>{% else %}<span class="chip"><span>{{ q.skill_area }}</span></span>{% endif %}</div>
+      <p class="sv-pq-t">{{ q.text }}</p>
+      <p class="sv-pq-a {{ 'is-empty' if not q.answer }}">{{ q.answer or 'Not answered' }}</p>
+      {% if q.reason %}<p class="sv-pq-r">{{ icon('message') }}<span>{{ q.reason }}</span></p>{% endif %}
+      {% if q.follow_up %}
+      <div class="sv-pq-f">
+        <p class="sv-follow-h">{{ icon('corner') }}<span>Follow-up</span></p>
+        <p class="font-medium mt-1 text-[.9375rem] leading-relaxed">{{ q.follow_up }}</p>
+        <p class="sv-pq-a {{ 'is-empty' if not q.follow_up_answer }}">{{ q.follow_up_answer or 'Not answered' }}</p>
+      </div>
+      {% endif %}
+    </div>
+    {% if q.score is not none %}
+    <div class="sv-pq-s tone-{{ tone }}"><p><b>{{ q.score }}</b>/5</p><div class="segs" data-score="{{ q.score }}"><i></i><i></i><i></i><i></i><i></i></div></div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="sv-panel sv-empty"><div class="empty-ic">{{ icon('book') }}</div><p class="sv-empty-t">No answer paper for this report</p><p class="sv-empty-d">This viva has no saved answers to show.</p></div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Revise checklist: remembered per report in this browser only.
+  var box = document.querySelector('.sv-rev'), boxes = box.querySelectorAll('input'), out = document.getElementById('rev-count'), saved = [];
+  try { saved = JSON.parse(localStorage.getItem(box.dataset.key) || '[]'); } catch (e) {}
+  function upd() {
+    var on = Array.prototype.map.call(boxes, function (b) { return b.checked; });
+    out.textContent = on.filter(Boolean).length + ' of ' + boxes.length + ' done';
+    try { localStorage.setItem(box.dataset.key, JSON.stringify(on)); } catch (e) {}
+  }
+  boxes.forEach(function (b, i) { b.checked = !!saved[i]; b.addEventListener('change', upd); });
+  upd();
+
+  // Skill shape radar (3+ areas only).
+  var el = document.getElementById('skills');
+  var data = {{ assessed|tojson }}, labels = Object.keys(data), vals = labels.map(function (k) { return data[k]; });
+  if (!el || !window.Chart) return;
+  var small = window.innerWidth < 640;
+  new Chart(el, {
+    type: 'radar',
+    data: { labels: labels, datasets: [{ data: vals, fill: true, backgroundColor: 'rgba(211,23,43,.08)', borderColor: '#D3172B', borderWidth: 1.5,
+      pointBackgroundColor: vals.map(PV.band), pointBorderColor: '#fff', pointBorderWidth: 2, pointRadius: 4, pointHoverRadius: 6 }] },
+    options: { maintainAspectRatio: false, layout: { padding: 4 },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0A0A0B', padding: 10, cornerRadius: 8, displayColors: false, bodyFont: { family: 'Geist Mono' }, callbacks: { label: function (c) { return ' ' + c.raw + '% ready'; } } } },
+      scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, display: false },
+        pointLabels: { font: { size: small ? 11 : 12, weight: '550' }, color: '#3F3F46' }, grid: { color: 'rgba(10,10,11,.07)' }, angleLines: { color: 'rgba(10,10,11,.07)' } } } }
+  });
+})();
+</script>
+{% endblock %}

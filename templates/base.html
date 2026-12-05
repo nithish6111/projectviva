@@ -1,0 +1,116 @@
+{% from "_ui.html" import icon, logo, sprite %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ProjectViva · AI viva for your own code{% endblock %}</title>
+  <meta name="description" content="ProjectViva: find what the whole batch doesn't know. Prove the training fixed it.">
+  <meta name="theme-color" content="{% block theme_color %}#F7F7F8{% endblock %}">
+  <link rel="icon" href="{{ url_for('static', filename='brand/favicon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='brand/logo-mark-512.png') }}">
+  <script>document.documentElement.classList.add('js');</script>
+  <!-- Fonts: Geist (UI) + Geist Mono (file names, numbers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Tailwind via CDN (no build step). Used for layout utilities; components live in app.css. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { brand: { 50: '#FFF1F2', 100: '#FFE0E3', 500: '#E11D2E', 600: '#C8102E', 700: '#9F0E24' } },
+      fontFamily: { sans: ['Geist', 'system-ui', 'sans-serif'], mono: ['"Geist Mono"', 'ui-monospace', 'monospace'] }
+    } } }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    .topbar-user { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; font-weight: 550; color: var(--fg-2); }
+    .topbar-user .ic { width: 15px; height: 15px; color: var(--fg-4); }
+    .topbar-logout { display: inline-flex; margin: 0; }
+    .btn-xs { height: 30px; padding: 0 10px; font-size: .8125rem; border-radius: 8px; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}app{% endblock %}">
+  {{ sprite() }}
+  <a href="#main" class="skip">Skip to content</a>
+
+  {% block shell %}
+  {% set ep = request.endpoint or '' %}
+  <!-- App shell: top bar with brand, breadcrumb and a status pill -->
+  <header class="topbar no-print">
+    <div class="topbar-in">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="ProjectViva home">{{ logo(26) }}<span>ProjectViva</span></a>
+      <span class="topbar-sep" aria-hidden="true">/</span>
+      <nav class="crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
+      <div class="topbar-right">
+        {% block status %}
+        <span class="status-pill" title="{{ 'AI service connected' if AI_READY else 'No AI key set: add one in .env' }}"><span class="conn-dot {{ 'is-on' if AI_READY else 'is-off' }}"></span>{{ 'Connected' if AI_READY else 'Disconnected' }}</span>
+        {% endblock %}
+        {# Trainer links only for a logged-in trainer; everyone else sees Student + Trainer login. #}
+        <nav class="seg seg-sm hide-sm" aria-label="Switch view">
+          <a href="{{ url_for('student_start') }}" class="{{ 'is-on' if ep.startswith('student') }}">Student</a>
+          {% if current_trainer %}
+          <a href="{{ url_for('trainer') }}" class="{{ 'is-on' if ep.startswith('trainer') and ep != 'trainer_x.institute' }}">Trainer</a>
+          <a href="{{ url_for('trainer_x.institute') }}" class="{{ 'is-on' if ep == 'trainer_x.institute' }}">Institute</a>
+          {% else %}
+          <a href="{{ url_for('auth.login') }}" class="{{ 'is-on' if ep == 'auth.login' }}">Trainer login</a>
+          {% endif %}
+        </nav>
+        {% if current_trainer %}
+        <span class="topbar-user" title="Logged in as {{ current_trainer.email }}">{{ icon('users') }}<span class="hide-sm">{{ current_trainer.name }}</span></span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="topbar-logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-ghost btn-xs">Log out</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div class="app-body {% block layout_class %}{% endblock %}">
+    {% block sidebar %}{% endblock %}
+    <main id="main" class="app-main {% block main_class %}wrap{% endblock %}">
+      {% block flashes %}
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for cat, m in msgs %}
+          {% if cat == 'error' %}
+          <div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ m }}</span></div>
+          {% else %}
+          <div class="toast-seed" data-toast="{{ m }}" hidden></div>
+          {% endif %}
+        {% endfor %}
+      {% endwith %}
+      {% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% endblock %}
+
+  <!-- Full-screen loader. Shown when a form with data-loading="..." is submitted.
+       data-steps="a|b|c" become a live checklist; a skeleton previews what comes next. -->
+  <div id="overlay" class="overlay" aria-live="polite" hidden>
+    <div class="overlay-card">
+      <div class="overlay-bar" aria-hidden="true"><i></i></div>
+      <div class="overlay-head">
+        <span class="spinner" aria-hidden="true"></span>
+        <div>
+          <p id="overlay-text" class="overlay-title">Reading your code...</p>
+          <p id="overlay-sub" class="overlay-sub"></p>
+        </div>
+      </div>
+      <ul id="overlay-steps" class="overlay-steps"></ul>
+      <div class="overlay-skel" aria-hidden="true">
+        <div class="skel" style="width:38%;height:22px"></div>
+        <div class="skel" style="width:92%;height:16px;margin-top:14px"></div>
+        <div class="skel" style="width:74%;height:16px;margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

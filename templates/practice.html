@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, band_chip %}
+{% block title %}Practice · {{ area }} · {{ sess.student.name }} · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/student-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('student_report', session_id=sess.id) }}">{{ sess.student.name }} · Report</a>{{ icon('chevron-right') }}<span class="cur">Practice</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse is-amber"></span>Practice · does not count</span>{% endblock %}
+{% block main_class %}wrap-narrow{% endblock %}
+
+{% block content %}
+<header class="sv-head">
+  <div>
+    <p class="sv-kicker"><i></i>Practice mode</p>
+    <h1 class="sv-title">Practice: {{ area }}</h1>
+    <p class="sv-sub">Three questions about your own code. Answer in your own words, English or Tanglish.</p>
+  </div>
+  <span class="chip chip-amber sx-badge">{{ icon('info') }}<span>Practice: does not count</span></span>
+</header>
+
+<nav class="sx-areas" aria-label="Pick a skill area">
+  {% for a in SKILL_AREAS %}
+  <a href="{{ url_for('student_extra.practice', session_id=sess.id, area=a) }}" class="sx-area{{ ' is-on' if a == area }}"{% if a == area %} aria-current="page"{% endif %}>
+    <span>{{ a }}</span>{% if pcts[a] is not none %}<b class="tnum tone-{{ pcts[a]|band }}">{{ pcts[a] }}%</b>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+
+<div class="sx-meta">
+  <span class="chip chip-green">{{ icon('sparkles') }}<span>Built from your repo</span></span>
+  <span class="chip" id="pr-progress"><span>Question 1 of {{ questions|length }}</span></span>
+</div>
+
+<section class="card card-raised pr-card" id="pr-card" aria-live="polite">
+  <noscript><div class="card-b"><p class="alert alert-error">This exercise needs JavaScript.</p></div></noscript>
+</section>
+
+<script type="application/json" id="pr-data">{{ {'questions': questions, 'url': score_url, 'area': area}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/trace.js') }}"></script>{% endblock %}

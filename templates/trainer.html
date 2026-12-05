@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, band_chip %}
+{# Trainer home. Expects: batches. Numbers come from tx_home(batches) (trainer_extra.py). #}
+{% block title %}Home · Trainer · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">{% endblock %}
+{% block crumbs %}<span class="cur">Home</span>{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block main_class %}wrap wrap-wide{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% include "_trainer_sidebar.html" %}{% endblock %}
+
+{% macro new_batch_fields(id) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field">
+  <label for="{{ id }}">Batch name</label>
+  <input id="{{ id }}" name="name" required minlength="3" maxlength="80" class="input" placeholder="e.g. INNOVEL-PFS-Dec26" autocomplete="off">
+  <p class="hint">{{ icon('info') }}<span>Students type this exact name on the Student page to join.</span></p>
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set h = tx_home(batches) %}
+{% set first = current_trainer.name.split()[0] if current_trainer else 'there' %}
+<div class="page-head">
+  <div>
+    <h1 class="h1 h1-app" data-greet="{{ first }}">Welcome back, {{ first }}</h1>
+    <p class="page-sub">{% if batches %}<span class="tnum">{{ batches|length }} {{ 'batch' if batches|length == 1 else 'batches' }}</span><span class="tnum">{{ h.students }} {{ 'student' if h.students == 1 else 'students' }}</span><span class="ps-d">Here is how your batches are doing</span>{% else %}<span>Set up your first batch to start running vivas</span>{% endif %}</p>
+  </div>
+  {% if batches %}
+  <div class="head-actions">
+    <a class="btn btn-secondary" href="{{ url_for('trainer_x.institute') }}">{{ icon('globe') }}Institute view</a>
+    <button type="button" class="btn btn-primary" data-open="#nb-dlg">{{ icon('plus') }}New batch</button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- KPI row -->
+<section class="kpis" aria-label="Summary">
+  <div class="card kpi">
+    <p class="kpi-l">{{ icon('layers') }}Batches</p>
+    <p class="kpi-n tnum">{{ batches|length }}</p>
+    <p class="kpi-f">{{ 'Active in your workspace' if batches else 'None yet' }}</p>
+  </div>
+  <div class="card kpi">
+    <p class="kpi-l">{{ icon('users') }}Students</p>
+    <p class="kpi-n tnum">{{ h.students }}</p>
+    <p class="kpi-f">{{ 'Joined across all batches' if h.students else 'Join from the Student page' }}</p>
+  </div>
+  <div class="card kpi">
+    <p class="kpi-l">{{ icon('clipboard') }}Vivas this week</p>
+    <p class="kpi-n tnum">{{ h.week }}</p>
+    <p class="kpi-f">{{ 'Finished in the last 7 days' if h.week else 'No finished vivas yet' }}</p>
+  </div>
+  <div class="card kpi">
+    <p class="kpi-l">{{ icon('target') }}Average readiness</p>
+    {% if h.avg is not none %}
+    <div class="kpi-row"><p class="kpi-n tnum">{{ h.avg }}<span class="kpi-u">%</span></p>{{ band_chip(h.avg) }}</div>
+    <div class="bar bar-thin mt-3"><i data-w="{{ h.avg }}"></i></div>
+    <p class="kpi-f">Each student's latest viva</p>
+    {% else %}
+    <p class="kpi-n kpi-none">–</p>
+    <p class="kpi-f">Appears after the first viva</p>
+    {% endif %}
+  </div>
+</section>
+
+{% if batches %}
+<div class="home-grid mt-8">
+  <section aria-labelledby="b-h">
+    <div class="sec-h"><p class="sec-t" id="b-h">{{ icon('layers') }}Batches <span class="count">{{ batches|length }}</span></p></div>
+    <div class="batch-grid">
+      {% for b in batches %}{% set c = h.cards[b.id] %}{% set r1 = c.r[1] %}{% set r2 = c.r[2] %}
+      <a href="{{ url_for('trainer_batch', batch_id=b.id, round=c.round) }}" class="card batch-card">
+        <div class="bc-top">
+          <div class="min-w-0">
+            <p class="bc-name">{{ b.name }}</p>
+            <p class="bc-stage">
+              {% if not c.n %}<span class="dot dot-none"></span>Waiting for students
+              {% elif r2.n %}<span class="dot dot-green"></span>Round 2 · {{ r2.n }} of {{ c.n }} done
+              {% elif r1.n %}<span class="dot dot-amber"></span>Round 1 · {{ r1.n }} of {{ c.n }} done
+              {% else %}<span class="dot dot-none"></span>{{ c.n }} joined · no vivas finished{% endif %}
+            </p>
+          </div>
+          <span class="batch-go" aria-hidden="true">{{ icon('arrow-right') }}</span>
+        </div>
+        <dl class="batch-stats">
+          <div><dt>Students</dt><dd class="tnum">{{ c.n }}</dd></div>
+          <div><dt>Round 1</dt><dd class="tnum">{% if r1.overall is not none %}{{ r1.overall }}<small>%</small>{% else %}<span class="nil">–</span>{% endif %}</dd></div>
+          <div><dt>Round 2</dt><dd class="tnum">{% if r2.overall is not none %}{{ r2.overall }}<small>%</small>{% else %}<span class="nil">–</span>{% endif %}</dd></div>
+        </dl>
+        <div class="minibars" aria-label="Readiness by skill area, Round {{ c.round }}">
+          {% for a in c.areas %}<span title="{{ a.area }}: {{ a.v ~ '%' if a.v is not none else 'no data' }}"><i>{% if a.v is not none %}<b data-heat="{{ a.v }}" style="height:{{ [a.v, 6]|max }}%"></b>{% endif %}</i><em>{{ {'Authentication':'Auth','Databases':'DB','APIs':'API','Git':'Git','Deployment':'Dep','Security':'Sec','Frontend':'UI','Code Structure':'Code'}.get(a.area, a.short[:4]) }}</em></span>{% endfor %}
+        </div>
+        <div class="bc-foot">
+          <span>{{ r1.n + r2.n }} {{ 'viva' if r1.n + r2.n == 1 else 'vivas' }} finished</span>
+          {% if c.delta is not none %}<span class="chip chip-sm tnum {{ 'chip-green' if c.delta >= 0 else 'chip-red' }}" title="Round 2 vs Round 1">{{ icon('trending-up') }}{{ '%+d'|format(c.delta) }} pts</span>{% endif %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="home-side">
+    <section class="card" aria-labelledby="act-h">
+      <div class="card-h"><p class="card-title" id="act-h">{{ icon('zap') }}Recent activity</p></div>
+      {% if h.recent %}
+      <ul class="feed">
+        {% for x in h.recent %}
+        <li><a href="{{ url_for('student_report', session_id=x.s.id) }}">
+          <span class="avatar" aria-hidden="true">{{ (x.student.split()|map('first')|join(''))[:2]|upper }}</span>
+          <span class="feed-t"><b>{{ x.student }}</b><small>{{ x.ago }} · Round {{ x.s.round_no }} · {{ x.batch.name }}</small></span>
+          <span class="feed-n tnum" data-heat="{{ x.overall }}">{{ x.overall }}%</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty empty-sm"><div class="empty-ic">{{ icon('zap') }}</div><p class="font-semibold">No vivas yet</p><p class="small muted mt-1">Finished vivas show up here as they come in.</p></div>
+      {% endif %}
+    </section>
+    {% set any_students = h.students > 0 %}
+    {% if not h.recent or not h.cards.values()|selectattr('delta', 'ne', none)|list %}
+    <section class="card" aria-labelledby="gs-h">
+      <div class="card-h"><p class="card-title" id="gs-h">{{ icon('target') }}Getting started</p></div>
+      <ol class="checklist">
+        <li class="is-done">{{ icon('check') }}<span><b>Create a batch</b>Students join it by name.</span></li>
+        <li class="{{ 'is-done' if any_students }}">{{ icon('check') }}<span><b>Share the join link</b>Open a batch and show its QR code.</span></li>
+        <li class="{{ 'is-done' if h.recent }}">{{ icon('check') }}<span><b>Run Round 1</b>Find the weak areas before training.</span></li>
+        <li>{{ icon('check') }}<span><b>Train, then run Round 2</b>Prove the training worked.</span></li>
+      </ol>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+
+{% else %}
+<!-- First run: create the first batch inline -->
+<section class="card onboard mt-8">
+  <div class="onboard-main">
+    <div class="empty-ic">{{ icon('layers') }}</div>
+    <h2 class="h2">Create your first batch</h2>
+    <p class="small muted mt-1">A batch is one class or cohort. Students join it by name, take a viva on their own project, and their scores fill its heatmap.</p>
+    <form method="post" action="{{ url_for('trainer_new_batch') }}" class="onboard-form">{{ new_batch_fields('nb-first') }}
+      <button class="btn btn-primary" type="submit">{{ icon('plus') }}Create batch</button></form>
+  </div>
+  <ol class="onboard-steps">
+    <li><span class="tnum">1</span><p><b>Create a batch</b>Give it a name your students will recognise.</p></li>
+    <li><span class="tnum">2</span><p><b>Share the join link</b>Students scan a QR code and take the viva on their phone.</p></li>
+    <li><span class="tnum">3</span><p><b>Run Round 1</b>The heatmap shows which skill areas need training.</p></li>
+    <li><span class="tnum">4</span><p><b>Train, then run Round 2</b>Compare both rounds to prove the training worked.</p></li>
+  </ol>
+</section>
+{% endif %}
+
+<dialog class="dlg" id="nb-dlg" aria-labelledby="nb-dlg-t">
+  <form method="post" action="{{ url_for('trainer_new_batch') }}">
+    <div class="dlg-h"><p class="dlg-t" id="nb-dlg-t">New batch</p><p class="small muted mt-1">You land on its dashboard with a QR code to share.</p></div>
+    <div class="dlg-b">{{ new_batch_fields('nb-name') }}</div>
+    <div class="dlg-f"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" type="submit">Create batch</button></div>
+  </form>
+</dialog>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, project_card %}
+{% block title %}Question {{ sess.current_index + 1 }} of {{ total }} · Viva · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">{% endblock %}
+{% block main_class %}wrap-narrow{% endblock %}
+{% block crumbs %}<a href="{{ url_for('student_start') }}">Student</a>{{ icon('chevron-right') }}<span class="cur">{{ sess.student.name }} · Viva</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse is-red"></span>Round {{ sess.round_no }} · in progress</span>{% endblock %}
+
+{# Errors only; the "Score X/5" info flash is shown as the feedback card below. #}
+{% block flashes %}
+{% for m in get_flashed_messages(category_filter=['error']) %}
+  <div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ m }}</span></div>
+{% endfor %}
+{% endblock %}
+
+{# Score feedback: number + 5-segment meter + the examiner's one-line reason #}
+{% macro feedback(score, reason, title) %}
+{% set tone = 'green' if score >= 4 else 'amber' if score == 3 else 'red' %}
+<section class="sv-fb tone-{{ tone }}" aria-label="{{ title }}: {{ score }} out of 5">
+  <p class="sv-fb-score"><span data-count="{{ score }}" data-dur="700">{{ score }}</span><small>/5</small></p>
+  <div class="min-w-0">
+    <p class="sv-fb-t">{{ title }}</p>
+    <div class="segs" data-score="{{ score }}"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  {% if reason %}<p class="sv-fb-why">{{ reason }}</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% block content %}
+{% set n = sess.current_index + 1 %}
+{% set just_scored = get_flashed_messages(category_filter=['info']) %}
+
+<!-- Progress stepper: where you are, with the mark for each finished question. No timer. -->
+<nav class="sv-track" aria-label="Viva progress">
+  <p class="sv-track-l"><b class="tnum">Question {{ n }}</b> of {{ total }}{% if pending_follow %} · follow-up{% endif %}</p>
+  <ol class="sv-stepper" style="--n: {{ total }}">
+    {% for qq in sess.questions %}
+    {% set done = loop.index0 < sess.current_index %}
+    {% set t = 'none' if qq.score is none else 'green' if qq.score >= 4 else 'amber' if qq.score == 3 else 'red' %}
+    <li class="{{ 'is-done' if done else 'is-now' if loop.index0 == sess.current_index }}" {% if loop.index0 == sess.current_index %}aria-current="step"{% endif %}>
+      Q{{ loop.index }}{% if done and qq.score is not none %}<span class="s tone-{{ t }}">{{ qq.score }}/5</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+
+{% if just_scored and sess.current_index > 0 %}
+  {% set prev = sess.questions[sess.current_index - 1] %}
+  {% if prev.score is not none %}<div class="mb-4 sv-pop">{{ feedback(prev.score, prev.reason, 'Question ' ~ sess.current_index ~ ' marked') }}</div>{% endif %}
+{% endif %}
+
+<!-- What step 1 understood the project to be (no code), so the student sees why these questions -->
+{{ project_card(sess.project(), compact=true) }}
+
+<!-- The question -->
+<article class="sv-panel card-raised sv-q {{ 'is-answered' if pending_follow }}">
+  <div class="sv-q-chips">
+    <span class="sv-q-n">Q{{ n }}</span>
+    <span class="chip chip-file" title="{{ q.file }}">{{ icon('file-code') }}<span>{{ q.file }}</span></span>
+    {# The project feature is shown; the skill area stays a hidden tag for the trainer heatmap. #}
+    {% if q.feature %}<span class="chip chip-feature" title="Feature of your project">{{ icon('target') }}<span>{{ q.feature }}</span></span>
+    {% elif not sess.project() %}<span class="chip">{{ icon('layers') }}<span>{{ q.skill_area }}</span></span>{% endif %}
+  </div>
+  <h1 class="sv-q-text" {% if not pending_follow %}data-type="12"{% endif %}>{{ q.text }}</h1>
+  {% if pending_follow and q.answer %}
+  <div class="sv-prev"><p class="sv-label">Your first answer</p><p>{{ q.answer }}</p></div>
+  {% endif %}
+</article>
+
+{% if pending_follow %}
+<div class="mt-4 sv-pop">{{ feedback(q.score, q.reason, 'First answer marked') }}</div>
+<article class="sv-follow mt-4 sv-pop" style="animation-delay:.3s">
+  <p class="sv-follow-h">{{ icon('corner') }}<span>One follow-up question</span></p>
+  <p class="sv-follow-q" data-type="14">{{ q.follow_up }}</p>
+</article>
+{% endif %}
+
+<!-- The answer -->
+<form method="post" action="{{ url_for('student_answer', session_id=sess.id) }}" class="mt-6" id="ans-form"
+      data-loading="{{ 'Saving your follow-up...' if pending_follow else 'Marking your answer...' }}"
+      data-sub="{{ 'One moment' if pending_follow else 'Checking it against ' ~ q.file }}"
+      data-steps="{{ 'Saving answer' if pending_follow else 'Reading your answer|Looking for the why|Looking for the what-if|Scoring out of 5' }}">
+  <div class="sv-panel sv-ans">
+    <div class="sv-ans-h">
+      <label for="answer" class="label">{{ 'Your follow-up answer' if pending_follow else 'Your answer' }}</label>
+      {# Voice input (static/js/voice.js). Hidden until the script runs; disabled with a tooltip if the browser has no speech support. #}
+      <div class="voice" id="voice" hidden>
+        <span class="voice-status" id="voice-status" role="status" aria-live="polite" hidden><span class="pulse is-red"></span>Listening</span>
+        <button type="button" id="mic" class="btn btn-secondary mic" aria-pressed="false">{{ icon('mic') }}<span class="mic-label">Speak your answer</span></button>
+      </div>
+    </div>
+    <textarea id="answer" name="answer" required autofocus
+              placeholder="Explain why you built it this way, and what happens if it goes wrong..."></textarea>
+    <p class="small voice-msg" id="voice-msg" role="alert" hidden></p>
+    <div class="sv-ans-tools">
+      <div class="sv-wc" id="wc" aria-live="polite"><span class="sv-wc-bar" aria-hidden="true"><i></i></span><span><b id="wc-n">0</b> words · <span class="sv-wc-m" id="wc-m">aim for 40 or more</span></span></div>
+    </div>
+  </div>
+  <div class="sv-ans-foot">
+    <div class="min-w-0 grid gap-1">
+      <p class="small">English or Tanglish both work.<span class="sv-kbd-hint inline-flex items-center gap-1.5 ml-2"><span class="kbd">Ctrl</span><span class="kbd">Enter</span>to submit</span></p>
+      <p class="small voice-note" id="voice-note" hidden>{{ icon('lock') }}<span>Voice becomes text in your browser. ProjectViva never uploads or stores audio.</span></p>
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg">{{ 'Submit follow-up' if pending_follow else 'Submit answer' }} {{ icon('arrow-right', 'ic-arrow') }}</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+<script>
+/* Word count: a gentle target (40+ words usually covers the why and the what-if). Ctrl/Cmd+Enter submits. */
+(function () {
+  var ta = document.getElementById('answer'), wc = document.getElementById('wc'), n = document.getElementById('wc-n'), m = document.getElementById('wc-m'), bar = wc.querySelector('i');
+  var GOAL = 40;
+  function upd() {
+    var w = (ta.value.trim().match(/\S+/g) || []).length;
+    n.textContent = w; bar.style.width = Math.min(100, w / GOAL * 100) + '%';
+    wc.classList.toggle('is-ok', w >= GOAL);
+    m.textContent = w === 0 ? 'aim for 40 or more' : w < GOAL ? (GOAL - w) + ' more to cover the why and the what-if' : 'good length';
+  }
+  ta.addEventListener('input', upd); upd();
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); var f = document.getElementById('ans-form'); if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
+  });
+})();
+</script>
+{% endblock %}

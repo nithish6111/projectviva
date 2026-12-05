@@ -1,0 +1,11 @@
+.venv/
+.env
+*.db
+instance/
+__pycache__/
+data/
+.claude-flow/
+.ruv-swarm/
+*.log
+.DS_Store
+docs/shots-*/

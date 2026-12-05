@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Start your viva · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('student_start') }}">Student</a>{{ icon('chevron-right') }}<span class="cur">New viva</span>{% endblock %}
+
+{% block content %}
+<header class="sv-head">
+  <div>
+    <p class="sv-kicker"><i></i>Student · new viva</p>
+    <h1 class="sv-title">Start your project viva</h1>
+    <p class="sv-sub">Paste your public GitHub repo. We first work out what your project does, then ask you 5 questions about its own features and flows. Your code is never stored.</p>
+  </div>
+</header>
+
+{% if not AI_READY %}
+<!-- No AI key in .env: vivas cannot be written or scored, so say so before the student fills the form. -->
+<div class="alert alert-error mb-6" role="alert" id="no-ai-banner">{{ icon('alert') }}<span><b>The AI is not set up yet.</b> Vivas cannot start until the institute adds an AI key. Please tell your trainer.</span></div>
+{% endif %}
+
+<div class="sv-start">
+  <form method="post" id="start-form" class="sv-panel reveal" novalidate
+        data-loading="Understanding your project..."
+        data-sub="Reading your file tree, README and dependencies, then the files that show your features"
+        data-steps="Understanding your project...|Writing your questions..." data-step-ms="9000">
+
+    <section class="sv-fsec">
+      <div class="sv-fsec-h"><span class="sv-fsec-n" data-step>1</span><div><p class="sv-fsec-t">About you</p><p class="sv-fsec-d">Shown on your readiness report.</p></div></div>
+      <div class="sv-fields">
+        <div class="sv-fields two">
+          <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" name="name" required autocomplete="name" value="{{ form.get('name', '') }}" class="input" placeholder="Your name as your trainer knows it">
+          </div>
+          <div class="field">
+            <label for="batch">Batch</label>
+            <input id="batch" name="batch" required list="batches" value="{{ form.get('batch', '') }}" class="input" placeholder="Batch name from your trainer">
+            <datalist id="batches">{% for b in batches %}<option value="{{ b.name }}">{% endfor %}</datalist>
+          </div>
+        </div>
+        <fieldset>
+          <legend class="label">Round</legend>
+          <div class="sv-choices">
+            <label class="sv-choice">
+              <input type="radio" name="round_no" value="1" {{ 'checked' if form.get('round_no') != '2' }}>
+              <span class="sv-radio" aria-hidden="true"></span>
+              <span><span class="sv-choice-t">Round 1</span><span class="sv-choice-d">Baseline, before training</span></span>
+            </label>
+            <label class="sv-choice">
+              <input type="radio" name="round_no" value="2" {{ 'checked' if form.get('round_no') == '2' }}>
+              <span class="sv-radio" aria-hidden="true"></span>
+              <span><span class="sv-choice-t">Round 2</span><span class="sv-choice-d">After training</span></span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+    </section>
+
+    <section class="sv-fsec">
+      <div class="sv-fsec-h"><span class="sv-fsec-n" data-step>2</span><div><p class="sv-fsec-t">Your repository</p><p class="sv-fsec-d">Public repos only. No GitHub login needed.</p></div></div>
+      <div class="field">
+        <label for="repo_url">GitHub repo URL</label>
+        <div class="input-icon">
+          {{ icon('git-branch') }}
+          <input id="repo_url" name="repo_url" type="url" required inputmode="url" spellcheck="false" autocomplete="off"
+                 placeholder="https://github.com/owner/repo" value="{{ form.get('repo_url', '') }}" class="input input-mono" data-repo="#repo-hint">
+        </div>
+        <p class="hint" id="repo-hint" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="sv-fsec">
+      <div class="sv-fsec-h"><span class="sv-fsec-n" data-step>3</span><div><p class="sv-fsec-t">Consent</p><p class="sv-fsec-d">Required before the viva starts.</p></div></div>
+      <label class="check-card">
+        <input type="checkbox" name="consent" id="consent" required {{ 'checked' if form.get('consent') }}>
+        <span class="box">{{ icon('check') }}</span>
+        <span class="sv-consent-t">I agree that ProjectViva may read files from my <b>public</b> repo to ask me questions, and save my answers and scores. My code is not stored.</span>
+      </label>
+    </section>
+
+    <div class="sv-ffoot">
+      <p class="sv-ffoot-n">{{ icon('message') }}5 questions · about 5 minutes · English or Tanglish</p>
+      <button type="submit" class="btn btn-primary btn-lg">Start viva {{ icon('arrow-right', 'ic-arrow') }}</button>
+    </div>
+  </form>
+
+  <aside class="sv-start-aside grid gap-4">
+    <section class="sv-panel reveal" style="--d:80ms">
+      <div class="sv-panel-h"><p class="sv-panel-t">{{ icon('target') }}What happens next</p></div>
+      <ol class="sv-panel-b sv-steps">
+        <li><span class="sv-steps-ic">{{ icon('file-code') }}</span><div><p class="sv-steps-t">We understand your project</p><p class="sv-steps-d">From your file tree, README and dependencies: what it does, its main features and flows. Then we read the files that show them (150 lines each).</p></div></li>
+        <li><span class="sv-steps-ic">{{ icon('message') }}</span><div><p class="sv-steps-t">5 questions, one at a time</p><p class="sv-steps-d">About your project's own features. Each names a real file. Explain why you built it that way and what happens if it fails.</p></div></li>
+        <li><span class="sv-steps-ic">{{ icon('chart') }}</span><div><p class="sv-steps-t">Your readiness report</p><p class="sv-steps-d">A score per skill area, 3 things to revise and practice built from your repo.</p></div></li>
+      </ol>
+    </section>
+    <section class="sv-panel reveal" style="--d:160ms">
+      <div class="sv-panel-b">
+        <p class="sv-label">How each answer is marked</p>
+        <div class="sv-scale" aria-hidden="true"><span class="is-low">0</span><span class="is-low">1</span><span class="is-low">2</span><span class="is-mid">3</span><span class="is-hi">4</span><span class="is-hi">5</span></div>
+        <p class="small muted mt-3 leading-relaxed">Scored 0 to 5 on your reasoning, not your grammar. A score of 3 or less gets one follow-up question.</p>
+      </div>
+    </section>
+    <section class="sv-panel sv-privacy reveal" style="--d:240ms">
+      {{ icon('lock') }}<p><b>Privacy.</b> Code is read once to write questions, then discarded. We keep only questions, answers and scores.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Section numbers fill in as each section is complete; client check before submit. */
+(function () {
+  var f = document.getElementById('start-form'), dots = f.querySelectorAll('[data-step]');
+  function val(id) { var el = document.getElementById(id); return el.type === 'checkbox' ? el.checked : el.value.trim() !== ''; }
+  function upd() {
+    var done = [val('name') && val('batch'), document.getElementById('repo_url').classList.contains('is-valid'), val('consent')];
+    dots.forEach(function (d, i) { d.classList.toggle('is-done', done[i]); d.innerHTML = done[i] ? '<svg class="ic" style="width:12px;height:12px;stroke-width:3" aria-hidden="true"><use href="#i-check"></use></svg>' : String(i + 1); });
+  }
+  f.addEventListener('input', upd); f.addEventListener('change', upd); upd();
+  // novalidate on the form: show our own focus + message instead of the browser bubble.
+  f.addEventListener('submit', function (e) {
+    var bad = Array.prototype.find.call(f.querySelectorAll('[required]'), function (el) { return !el.checkValidity() || (el.id === 'repo_url' && !el.classList.contains('is-valid')); });
+    if (bad) { e.preventDefault(); e.stopImmediatePropagation(); bad.focus(); bad.classList.add('is-invalid');
+      PV.toast(bad.id === 'consent' ? 'Please tick the consent box to continue.' : bad.id === 'repo_url' ? 'Paste a public GitHub repo link.' : 'Please fill in your name and batch.', 'error'); }
+  }, true);
+})();
+</script>
+{% endblock %}

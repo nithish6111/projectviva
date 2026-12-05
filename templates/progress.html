@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Progress · {{ student.name }} · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/student-extra.css') }}">{% endblock %}
+{% block crumbs %}<span>{{ student.batch.name }}</span>{{ icon('chevron-right') }}<span class="cur">{{ student.name }} · Progress</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse"></span>{{ rounds|length }} round{{ '' if rounds|length == 1 else 's' }} finished</span>{% endblock %}
+
+{% block content %}
+{% set verdicts = {'green': 'Placement ready', 'amber': 'Getting there', 'red': 'Needs work', 'none': 'Not assessed'} %}
+{% set bar_c = {'green': '#16A34A', 'amber': '#E8930C', 'red': '#D3172B', 'none': '#A1A1AA'} %}
+{% set latest = done[rounds[-1]] if rounds else None %}
+{% set untested = rows|selectattr('last', 'none')|map(attribute='area')|list %}
+{# Weakest area by its most recent score (an area may not be asked in every round) #}
+{% set lowrow = rows|rejectattr('last', 'none')|sort(attribute='last')|first %}
+
+<header class="sv-head">
+  <div>
+    <p class="sv-kicker"><i></i>Your dashboard</p>
+    <h1 class="sv-title">{{ student.name }}</h1>
+    <p class="sv-meta"><span>{{ icon('users') }}{{ student.batch.name }}</span>{% if latest and latest.created_at %}<span class="tnum">Last viva {{ latest.created_at.strftime('%d %b %Y') }}</span>{% endif %}</p>
+  </div>
+  <div class="flex flex-wrap gap-2 no-print">
+    {% if latest %}<a href="{{ url_for('student_report', session_id=latest.id) }}" class="btn btn-secondary">{{ icon('file-code') }}Latest report</a>{% endif %}
+    <a href="{{ url_for('student_start', batch=student.batch.name, round=2 if rounds and 2 not in rounds else None) }}" class="btn btn-primary">{{ 'Start Round 2' if rounds and 2 not in rounds else 'New viva' }} {{ icon('arrow-right', 'ic-arrow') }}</a>
+  </div>
+</header>
+
+{% if not rounds %}
+<section class="sv-panel sv-empty reveal">
+  <div class="empty-ic">{{ icon('trending-up') }}</div>
+  <p class="sv-empty-t">No finished viva yet</p>
+  <p class="sv-empty-d">Finish your first viva and this page becomes your dashboard: readiness over time, every skill area and your next best step.</p>
+  <a href="{{ url_for('student_start', batch=student.batch.name) }}" class="btn btn-primary mt-6">Start a viva {{ icon('arrow-right', 'ic-arrow') }}</a>
+</section>
+{% else %}
+{% set od = overall[-1] - overall[0] %}
+{% set lb = overall[-1]|band %}
+
+<!-- KPIs -->
+<dl class="px-kpis reveal">
+  <div class="px-kpi">
+    <dt>Latest readiness</dt>
+    <dd><span class="px-kpi-n">{{ overall[-1] }}<small>%</small></span><span class="sv-verdict tone-{{ lb }}"><i></i>{{ verdicts[lb] }}</span></dd>
+  </div>
+  <div class="px-kpi">
+    <dt>Change since Round {{ rounds[0] }}</dt>
+    <dd>{% if rounds|length > 1 %}<span class="px-kpi-n px-delta {{ 'is-up' if od > 0 else 'is-down' if od < 0 }}">{{ '%+d'|format(od) if od else '0' }}<small>pts</small></span><span class="px-kpi-s tnum">{{ overall[0] }}% → {{ overall[-1] }}%</span>
+        {% else %}<span class="px-kpi-n px-muted">–</span><span class="px-kpi-s">After Round 2</span>{% endif %}</dd>
+  </div>
+  <div class="px-kpi">
+    <dt>Rounds finished</dt>
+    <dd><span class="px-kpi-n">{{ rounds|length }}</span><span class="px-kpi-s">{{ 'Baseline + after training' if rounds|length > 1 else 'Baseline only' }}</span></dd>
+  </div>
+  <div class="px-kpi">
+    <dt>Areas tested</dt>
+    <dd><span class="px-kpi-n">{{ SKILL_AREAS|length - untested|length }}<small>of {{ SKILL_AREAS|length }}</small></span><span class="px-kpi-s">Across all rounds</span></dd>
+  </div>
+</dl>
+
+<div class="px-grid">
+  <!-- Next best step -->
+  <section class="sv-panel px-next reveal" aria-labelledby="next-h">
+    <div class="sv-panel-h"><h2 id="next-h" class="sv-panel-t">{{ icon('zap') }}Next best step</h2></div>
+    <div class="sv-panel-b">
+      {% if lowrow and lowrow.last < 70 %}
+        <p class="px-next-t">Practise {{ lowrow.area }}</p>
+        <p class="px-next-d">{{ lowrow.area }} is your lowest area at <b class="tnum">{{ lowrow.last }}%</b> (its most recent score). Three practice questions from your own code, scored but never saved.</p>
+        <a href="{{ url_for('student_extra.practice', session_id=latest.id, area=lowrow.area) }}" class="btn btn-primary mt-5">Practise {{ lowrow.area }} {{ icon('arrow-right', 'ic-arrow') }}</a>
+      {% elif 2 not in rounds %}
+        <p class="px-next-t">Take Round 2 after training</p>
+        <p class="px-next-d">Every area you tested is at 70% or more. Round 2 shows how far training moved you.</p>
+        <a href="{{ url_for('student_start', batch=student.batch.name, round=2) }}" class="btn btn-primary mt-5">Start Round 2 {{ icon('arrow-right', 'ic-arrow') }}</a>
+      {% else %}
+        <p class="px-next-t">Share your readiness card</p>
+        <p class="px-next-d">Every area you tested is at 70% or more. Your verified card shows it on one page with a QR code.</p>
+        <a href="{{ url_for('student_card', session_id=latest.id) }}" class="btn btn-primary mt-5">Open readiness card {{ icon('arrow-right', 'ic-arrow') }}</a>
+      {% endif %}
+      <ul class="px-more">
+        <li><a href="{{ url_for('student_extra.trace', session_id=latest.id) }}">{{ icon('layers') }}<span>Trace one request through your code</span>{{ icon('chevron-right') }}</a></li>
+        {% if 2 not in rounds and lowrow and lowrow.last < 70 %}<li><a href="{{ url_for('student_start', batch=student.batch.name, round=2) }}">{{ icon('rotate') }}<span>Take Round 2 after training</span>{{ icon('chevron-right') }}</a></li>{% endif %}
+        {% if untested %}<li><span class="px-more-n">{{ icon('info') }}<span>Not tested yet: {{ untested|join(', ') }}</span></span></li>{% endif %}
+      </ul>
+    </div>
+  </section>
+
+  <!-- Readiness over time -->
+  <section class="sv-panel reveal" style="--d:80ms">
+    <div class="sv-panel-h"><h2 class="sv-panel-t">{{ icon('trending-up') }}Readiness over time</h2>{% if rounds|length > 1 %}<span class="px-key"><i class="k-all"></i>Overall<i class="k-area"></i>Each area</span>{% endif %}</div>
+    <div class="sv-panel-b">
+      {% if rounds|length > 1 %}
+      <div class="px-chart"><canvas id="prog" aria-label="Line chart of overall readiness and each skill area across rounds"></canvas></div>
+      {% else %}
+      <div class="px-one">
+        <p class="px-one-n tnum">{{ overall[0] }}<small>%</small></p>
+        <p class="px-next-d">Round {{ rounds[0] }} is your baseline. After Round 2 this chart shows how your readiness and every skill area moved.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<!-- Per-area change -->
+<section class="sv-panel mt-6 reveal">
+  <div class="sv-panel-h"><h2 class="sv-panel-t">{{ icon('grid') }}Every skill area</h2><span class="sv-aside-note">Latest round · change from first test</span></div>
+  <div class="px-rows" role="table" aria-label="Skill areas by round" style="--r: {{ rounds|length }}">
+    <div class="px-row px-row-h" role="row">
+      <span role="columnheader">Skill area</span>
+      {% for r in rounds %}<span role="columnheader" class="num hide-col">R{{ r }}</span>{% endfor %}
+      <span role="columnheader">Most recent</span>
+      <span role="columnheader" class="num">Change</span>
+    </div>
+    {% for row in rows %}
+    {% set lv = row.vals[-1] %}
+    <div class="px-row {{ 'is-na' if row.last is none }}" role="row">
+      <span role="cell" class="px-area">{{ row.area }}</span>
+      {% for v in row.vals %}<span role="cell" class="num tnum hide-col">{{ v ~ '%' if v is not none else '–' }}</span>{% endfor %}
+      <span role="cell" class="px-latest">
+        {% if row.last is not none %}<span class="sv-bar-t bar"><i data-w="{{ row.last }}" data-color="{{ bar_c[row.last|band] }}"></i></span><b class="tnum tone-{{ row.last|band }}">{{ row.last }}%</b>
+        {% else %}<span class="px-na">Not tested yet</span>{% endif %}
+      </span>
+      <span role="cell" class="num">{% if row.delta is not none %}<span class="px-chg {{ 'is-up' if row.delta > 0 else 'is-down' if row.delta < 0 }}">{{ '%+d'|format(row.delta) if row.delta else '0' }}</span>{% else %}<span class="px-na">–</span>{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Round history -->
+<div class="sv-sec-h"><h2 class="sv-sec-t">Round history</h2></div>
+<div class="px-hist">
+  {% for r in rounds|reverse %}
+  {% set s = done[r] %}{% set bb = s.overall()|band %}
+  <a href="{{ url_for('student_report', session_id=s.id) }}" class="px-hist-i reveal">
+    <span class="px-hist-r">R{{ r }}</span>
+    <span class="min-w-0"><span class="px-hist-t">Round {{ r }} {{ '· baseline' if r == 1 else '· after training' }}</span>
+      <span class="px-hist-d">{% if s.created_at %}{{ s.created_at.strftime('%d %b %Y') }} · {% endif %}<span class="mono">{{ s.repo_url.replace('https://github.com/', '') if s.repo_url }}</span></span></span>
+    <span class="px-hist-v tnum">{{ s.overall() }}%</span>
+    <span class="sv-verdict tone-{{ bb }} hide-sm"><i></i>{{ verdicts[bb] }}</span>
+    {{ icon('chevron-right', 'px-hist-go') }}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if rounds|length >= 2 %}
+<script>
+(function () {
+  if (!window.Chart) return;
+  var C = {{ chart|tojson }}, O = {{ overall|tojson }};
+  var small = window.innerWidth < 640;
+  // Each area: thin grey line; overall readiness: the bold red line on top.
+  var sets = C.series.map(function (s) {
+    return { label: s.area, data: s.data, borderColor: 'rgba(10,10,11,.16)', backgroundColor: 'rgba(10,10,11,.16)', borderWidth: 1.5,
+             pointRadius: 2.5, pointHoverRadius: 4, tension: 0, spanGaps: true, order: 2 };
+  });
+  // Overall: bold red line with a soft area fade beneath it (chart styling only, same data).
+  var cv = document.getElementById('prog'), g = cv.getContext('2d').createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, 'rgba(211,23,43,.14)'); g.addColorStop(1, 'rgba(211,23,43,0)');
+  sets.push({ label: 'Overall', data: O, borderColor: '#D3172B', backgroundColor: g, fill: 'origin', borderWidth: 2.5, pointRadius: 5, pointHoverRadius: 7,
+              pointBackgroundColor: '#D3172B', pointBorderColor: '#fff', pointBorderWidth: 2, tension: 0, order: 1 });
+  new Chart(document.getElementById('prog'), {
+    type: 'line', data: { labels: C.rounds, datasets: sets },
+    options: { maintainAspectRatio: false, layout: { padding: { top: 8, right: 8 } },
+      interaction: { mode: 'nearest', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0A0A0B', padding: 10, cornerRadius: 8, displayColors: false, titleFont: { family: 'Geist', weight: '600' }, bodyFont: { family: 'Geist Mono' }, callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + c.raw + '%'; } } } },
+      scales: { y: { min: 0, max: 100, ticks: { stepSize: 25, color: '#8A8A94', font: { family: 'Geist Mono', size: 11 }, callback: function (v) { return v + '%'; } }, grid: { color: 'rgba(10,10,11,.06)' }, border: { display: false } },
+                x: { grid: { display: false }, offset: true, ticks: { font: { weight: '600', size: small ? 11 : 12 }, color: '#3F3F46' } } } }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

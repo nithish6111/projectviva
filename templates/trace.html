@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Trace the flow · {{ sess.student.name }} · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/student-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('student_report', session_id=sess.id) }}">{{ sess.student.name }} · Report</a>{{ icon('chevron-right') }}<span class="cur">Trace the flow</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse is-amber"></span>Practice · not scored</span>{% endblock %}
+{% block main_class %}wrap-narrow{% endblock %}
+
+{% block content %}
+<header class="sv-head">
+  <div>
+    <p class="sv-kicker"><i></i>Trace the flow · practice</p>
+    <h1 class="sv-title">{{ flow.title }}</h1>
+    <p class="sv-sub">Put the steps in the order one request travels through the code, then pick the missing step.</p>
+  </div>
+</header>
+
+<div class="sx-meta">
+  {% if sess.repo_url %}<span class="chip chip-file">{{ icon('git-branch') }}<span>{{ sess.repo_url.replace('https://github.com/', '') }}</span></span>{% endif %}
+  <span class="chip chip-green">{{ icon('sparkles') }}<span>Built from your repo</span></span>
+  <span class="chip">{{ icon('rotate') }}<span>Practice: not saved</span></span>
+</div>
+
+<section class="card card-raised tr-card" aria-labelledby="tr-h">
+  <div class="card-h">
+    <div><h2 id="tr-h" class="card-title">{{ icon('layers') }}<span id="tr-title">Arrange the steps</span></h2>
+      <p class="card-sub" id="tr-sub">Drag a step, or use the up and down buttons. Step 1 is where the request starts.</p></div>
+    <span class="small muted tnum" id="tr-count"></span>
+  </div>
+  <div class="card-b">
+    <noscript><p class="alert alert-error">This exercise needs JavaScript.</p></noscript>
+    <div id="tr-result" class="tr-result" hidden></div>
+    <ol id="tr-list" class="tr-list" aria-label="Request steps"></ol>
+    <p id="tr-msg" class="tr-msg" role="alert" hidden></p>
+    <p id="tr-live" class="sr-only" aria-live="polite"></p>
+    <div class="tr-actions">
+      <button type="button" id="tr-check" class="btn btn-primary btn-lg">{{ icon('check') }}Check my order</button>
+      <button type="button" id="tr-again" class="btn btn-secondary btn-lg" hidden>{{ icon('rotate') }}Try a new shuffle</button>
+      <a href="{{ url_for('student_extra.practice', session_id=sess.id) }}" class="btn btn-secondary btn-lg" id="tr-practice" hidden>{{ icon('target') }}Practice weak areas</a>
+      <a href="{{ url_for('student_report', session_id=sess.id) }}" class="btn btn-ghost btn-lg">Back to report</a>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="tr-data">{{ {'steps': flow.steps, 'blank': flow.blank}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/trace.js') }}"></script>{% endblock %}

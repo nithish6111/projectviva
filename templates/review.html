@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{# Trainer question review. Expects: batch, items[] (questions really asked in this batch), must_ask[], done, pct.
+   Every POST form carries csrf_token (checked by auth.login_required). #}
+{% block title %}Question review · {{ batch.name }} · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('trainer') }}">Home</a>{{ icon('chevron-right') }}<a href="{{ url_for('trainer_batch', batch_id=batch.id) }}">{{ batch.name }}</a>{{ icon('chevron-right') }}<span class="cur">Question review</span>{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block main_class %}wrap tx-wrap{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% set tx_batch = batch %}{% set batch = none %}{% include "_trainer_sidebar.html" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="h1 h1-app">Question review</h1>
+    <p class="page-sub"><span>{{ batch.name }}</span><span class="ps-d">Approve, flag or reword questions, and add your own must-ask questions</span></p>
+  </div>
+  <span class="chip {{ 'chip-green' if pct >= 80 else 'chip-amber' if pct >= 40 else '' }} tx-trust" title="Share of questions you have reviewed">{{ icon('check') }}Questions reviewed: <b class="tnum">{{ pct }}%</b></span>
+</div>
+
+<section class="card card-raised tx-must reveal" id="must-ask">
+  <div class="card-h"><div><p class="card-title">{{ icon('target') }}Must-ask questions <span class="muted font-normal tnum">· {{ must_ask|length }} of 3</span></p><p class="card-sub">New vivas in this batch end with one of these, after the questions made from the student's code.</p></div></div>
+  <div class="card-b">
+    {% if must_ask %}
+    <ul class="tx-must-list">
+      {% for m in must_ask %}
+      <li><span class="chip">{{ m.skill_area }}</span><p class="flex-1 min-w-0">{{ m.text }}</p>
+        <form method="post" action="{{ url_for('trainer_x.review_must_ask_delete', batch_id=batch.id, mid=m.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost tx-sm" type="submit" aria-label="Remove this must-ask question">{{ icon('x') }}Remove</button></form></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if must_ask|length < 3 %}
+    <form method="post" action="{{ url_for('trainer_x.review_must_ask', batch_id=batch.id) }}" class="tx-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field flex-1"><label for="ma-text">Question</label><input id="ma-text" name="text" class="input" maxlength="300" minlength="10" required placeholder="e.g. Walk me through what happens when a user logs in on your project."></div>
+      <div class="field"><label for="ma-area">Skill area</label><select id="ma-area" name="skill_area" class="input">{% for a in SKILL_AREAS %}<option>{{ a }}</option>{% endfor %}</select></div>
+      <button class="btn btn-primary" type="submit">Add must-ask</button>
+    </form>
+    {% else %}<p class="small muted mt-3">You have 3 must-ask questions, the maximum. Remove one to add another.</p>{% endif %}
+  </div>
+</section>
+
+<div class="flex items-center justify-between mt-8 mb-3 gap-3 flex-wrap">
+  <p class="card-title">{{ icon('clipboard') }}Questions asked in this batch <span class="muted font-normal tnum">· {{ items|length }}</span></p>
+  <span class="small muted tnum">{{ done }} reviewed</span>
+</div>
+
+<div class="tx-qs">
+  {% for g in items %}
+  <article class="card tx-q is-{{ g.status }}" id="q-{{ g.key }}">
+    <div class="tx-q-top">
+      <span class="chip">{{ g.area }}</span>
+      <span class="chip chip-file">{{ icon('file-code') }}<span>{{ g.file }}</span></span>
+      {% if g.status == 'approved' %}<span class="chip chip-green">{{ icon('check') }}Approved</span>{% elif g.status == 'flagged' %}<span class="chip chip-red">{{ icon('alert') }}Flagged</span>{% else %}<span class="chip chip-none">Not reviewed</span>{% endif %}
+      {% if g.edited %}<span class="chip">Reworded</span>{% endif %}
+      {% if g.difficulty %}<span class="chip tx-diff tx-d-{{ g.difficulty }}">{{ g.difficulty|capitalize }}</span>{% endif %}
+    </div>
+    <p class="tx-q-text">{{ g.shown }}</p>
+    {% if g.edited %}<p class="small muted tx-orig">Original: {{ g.text }}</p>{% endif %}
+    {% if g.status == 'flagged' and g.reason %}<p class="small tx-reason">{{ icon('alert') }}<span><b>Flag reason:</b> {{ g.reason }}</span></p>{% endif %}
+    <p class="small muted tx-spread tnum">
+      {% if g.n %}{{ g.n }} {{ 'student' if g.n == 1 else 'students' }} · scores {{ g.lo }} to {{ g.hi }} · average {{ g.avg }} out of 5{% else %}No scores yet{% endif %}
+    </p>
+    <div class="tx-actions">
+      <form method="post" action="{{ url_for('trainer_x.review_item', batch_id=batch.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ g.key }}"><input type="hidden" name="action" value="approve"><button class="btn btn-secondary tx-sm" type="submit">{{ icon('check') }}Approve</button></form>
+      <details class="tx-pop"><summary class="btn btn-secondary tx-sm">{{ icon('alert') }}Flag</summary>
+        <form method="post" action="{{ url_for('trainer_x.review_item', batch_id=batch.id) }}" class="tx-pop-b"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ g.key }}"><input type="hidden" name="action" value="flag">
+          <label class="label" for="f-{{ g.key }}">Why is it flagged?</label><input class="input input-sm" id="f-{{ g.key }}" name="reason" maxlength="200" required placeholder="e.g. points to a file students rarely have" value="{{ g.reason }}">
+          <button class="btn btn-primary tx-sm" type="submit">Save flag</button></form></details>
+      <details class="tx-pop"><summary class="btn btn-secondary tx-sm">{{ icon('message') }}Edit wording</summary>
+        <form method="post" action="{{ url_for('trainer_x.review_item', batch_id=batch.id) }}" class="tx-pop-b"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ g.key }}"><input type="hidden" name="action" value="edit">
+          <label class="label" for="e-{{ g.key }}">Reworded question</label><textarea class="textarea tx-ta" id="e-{{ g.key }}" name="text" maxlength="400" required>{{ g.shown }}</textarea>
+          <button class="btn btn-primary tx-sm" type="submit">Save wording</button></form></details>
+      <form method="post" action="{{ url_for('trainer_x.review_item', batch_id=batch.id) }}" class="tx-diff-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ g.key }}"><input type="hidden" name="action" value="difficulty">
+        <label class="sr-only" for="d-{{ g.key }}">Difficulty</label>
+        <select class="input input-sm" id="d-{{ g.key }}" name="difficulty" data-autosubmit><option value="">Difficulty</option>{% for d in ('easy', 'medium', 'hard') %}<option value="{{ d }}" {{ 'selected' if g.difficulty == d }}>{{ d|capitalize }}</option>{% endfor %}</select>
+        <noscript><button class="btn btn-secondary tx-sm" type="submit">Set</button></noscript></form>
+      {% if g.status != 'pending' or g.edited or g.difficulty %}<form method="post" action="{{ url_for('trainer_x.review_item', batch_id=batch.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ g.key }}"><input type="hidden" name="action" value="reset"><button class="btn btn-ghost tx-sm" type="submit">Reset</button></form>{% endif %}
+    </div>
+  </article>
+  {% else %}
+  <div class="card empty empty-dash"><div class="empty-ic">{{ icon('clipboard') }}</div><p class="font-semibold">No questions yet</p><p class="small muted mt-1 max-w-md mx-auto">The questions the AI asks this batch appear here after students take a viva. You can already add must-ask questions above.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/trainer-extra.js') }}"></script>{% endblock %}

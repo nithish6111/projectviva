@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{# Misconception finder. Expects: batch, round_no, clusters[], failed, n_answers, total, area_counts.
+   Built only from real low-scoring answers; failed = the AI could not group them (Retry offered). #}
+{% block title %}Misconceptions · {{ batch.name }} · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('trainer') }}">Home</a>{{ icon('chevron-right') }}<a href="{{ url_for('trainer_batch', batch_id=batch.id, round=round_no) }}">{{ batch.name }}</a>{{ icon('chevron-right') }}<span class="cur">Misconceptions</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="dot dot-red"></span>{{ n_answers }} low {{ 'answer' if n_answers == 1 else 'answers' }}</span>{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block main_class %}wrap tx-wrap{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% set tx_batch = batch %}{% set batch = none %}{% include "_trainer_sidebar.html" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="h1 h1-app">Misconceptions</h1>
+    <p class="page-sub"><span>{{ batch.name }}</span><span>Round {{ round_no }}</span><span class="tnum">{{ total }} students</span><span class="ps-d">Wrong beliefs grouped from answers scored 2 of 5 or less</span></p>
+  </div>
+  <div class="head-actions">
+    <nav class="seg" data-thumb data-round="{{ round_no }}" aria-label="Choose round">
+      <a href="?round=1" data-r="1" class="{{ 'is-on' if round_no == 1 }}">{{ icon('rotate') }}Round 1</a>
+      <a href="?round=2" data-r="2" class="{{ 'is-on' if round_no == 2 }}">{{ icon('trending-up') }}Round 2</a>
+    </nav>
+  </div>
+</div>
+
+{% if clusters %}
+<div class="tx-filter" role="group" aria-label="Filter by skill area" data-tx-filter>
+  <button type="button" class="tx-pill is-on" data-area="">All areas<span class="tnum">{{ clusters|length }}</span></button>
+  {% for a in SKILL_AREAS if area_counts.get(a) %}<button type="button" class="tx-pill" data-area="{{ a }}">{{ a }}<span class="tnum">{{ clusters|selectattr('area', 'equalto', a)|list|length }}</span></button>{% endfor %}
+</div>
+
+<div class="tx-list" id="tx-list">
+  {% for c in clusters %}
+  <article class="card tx-mis reveal" data-area="{{ c.area }}" {% if loop.index > 6 %}data-more hidden{% endif %} style="--d:{{ (loop.index0 % 6) * 60 }}ms">
+    <div class="tx-mis-top">
+      <span class="tx-count tnum" aria-hidden="true">{{ c.count }}</span>
+      <div class="min-w-0">
+        <p class="tx-claim"><b>{{ c.count }} {{ 'student' if c.count == 1 else 'students' }}</b> {{ 'thinks' if c.count == 1 else 'think' }} {% set w = c.claim.split(' ', 3) %}{{ w[3] if w|length == 4 and w[1].lower().startswith('student') and w[2].lower().startswith('think') else c.claim }}</p>
+        <p class="small muted mt-1"><span class="chip">{{ c.area }}</span> <span class="tnum">{{ ((c.count / total * 100)|round|int) if total else 0 }}%</span> of the batch</p>
+      </div>
+    </div>
+    <div class="bar bar-thin mt-4"><i data-w="{{ ((c.count / total * 100)|round|int) if total else 0 }}" data-color="#D3172B"></i></div>
+    <div class="tx-mis-body">
+      <div>
+        <p class="tx-k">Heard in answers</p>
+        <ul class="tx-quotes">{% for e in c.examples %}<li>&ldquo;{{ e.text }}&rdquo;</li>{% endfor %}</ul>
+      </div>
+      <div>
+        <p class="tx-k">Affected students</p>
+        <p class="small tx-names">{{ c.students[:5]|join(', ') }}{% if c.students|length > 5 %} <span class="muted">+{{ c.students|length - 5 }} more</span>{% endif %}</p>
+      </div>
+    </div>
+    <div class="tx-fix">{{ icon('zap') }}<p><b>Fix:</b> {{ c.fix }}</p></div>
+    <div class="tx-mis-foot">
+      <a class="btn btn-secondary" href="{{ url_for('trainer_plan', batch_id=batch.id, round=round_no) }}">{{ icon('clipboard') }}Add to training plan{{ icon('arrow-right', 'ic-arrow') }}</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% if clusters|length > 6 %}<div class="tx-more"><button type="button" class="btn btn-secondary" id="tx-show-more">Show {{ clusters|length - 6 }} more misconceptions</button></div>{% endif %}
+{% elif failed %}
+<div class="card empty" role="alert"><div class="empty-ic">{{ icon('alert') }}</div><p class="font-semibold">Could not reach the AI right now, please try again</p><p class="small muted mt-1">{{ n_answers }} real low-scoring {{ 'answer is' if n_answers == 1 else 'answers are' }} waiting to be grouped.</p><a class="btn btn-primary mt-5" href="{{ url_for('trainer_x.misconceptions', batch_id=batch.id, round=round_no) }}">{{ icon('rotate') }}Retry</a></div>
+{% else %}
+<div class="card empty empty-dash"><div class="empty-ic">{{ icon('message') }}</div><p class="font-semibold">No low-scoring answers in Round {{ round_no }} yet</p><p class="small muted mt-1 max-w-md mx-auto">When students score 2 of 5 or less, their answers are grouped here into shared wrong beliefs, each with a fix you can teach.</p><a class="btn btn-secondary mt-5" href="{{ url_for('trainer_batch', batch_id=batch.id, round=round_no) }}#join">{{ icon('grid') }}Share the join link</a></div>
+{% endif %}
+<p class="small muted tx-note">{{ icon('info') }}<span>The plan page builds a ready-to-run session for the three weakest areas; use these fixes as your opening examples. Groups come only from this batch's real answers scored 2 out of 5 or less.</span></p>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/trainer-extra.js') }}"></script>{% endblock %}

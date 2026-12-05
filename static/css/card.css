@@ -1,0 +1,99 @@
+/* Placement readiness card (/student/card) and verify page (/verify). Uses tokens from app.css.
+   The card is shaped like an A4 landscape page so "Download PDF" (window.print) fits on one sheet. */
+.card-wrap { max-width: 1120px; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .card-actions > :nth-child(2) { margin-left: auto; } @media (max-width: 519px) { .card-actions > * { flex: 1 1 100%; } .card-actions > :nth-child(2) { margin-left: 0; } }
+.card-hint { margin-bottom: 20px; }
+.ic-back { transform: rotate(180deg); }
+
+.rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(10,10,11,.04), 0 12px 32px -16px rgba(10,10,11,.12); overflow: hidden; position: relative; }
+.rcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--red); }
+.rcard-head { display: flex; align-items: center; gap: 14px; padding: 28px 28px 0; flex-wrap: wrap; }
+.rcard-brand { display: flex; align-items: center; gap: 9px; font-weight: 650; letter-spacing: -.02em; font-size: 1.0625rem; }
+.rcard-head .eyebrow { margin-left: 4px; }
+.rcard-date { margin-left: auto; }
+.rcard-body { display: grid; gap: 28px; padding: 24px 28px 8px; }
+@media (min-width: 860px) { .rcard-body { grid-template-columns: 300px minmax(0, 1fr); gap: 40px; padding-top: 28px; } }
+.rcard-who { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.rcard-name { margin-top: 0; font-size: 2rem; line-height: 1.1; font-weight: 650; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.rcard-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .9375rem; color: var(--fg-2); min-width: 0; }
+.rcard-meta .ic { color: var(--fg-4); } .rcard-meta span { overflow-wrap: anywhere; }
+.rcard-ring { margin: 24px 0 0; width: 168px; height: 168px; }
+.rcard-ring .sv-ring-n { font-size: 2.75rem; }
+.rcard-verdict { margin-top: 16px; }
+.sv .rcard .mark-name { font-weight: 550; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv .rcard .mark-pct, .sv .verify .mark-pct { text-align: right; font-weight: 600; font-size: .875rem; }
+.sv .verify .mark-name { font-weight: 550; font-size: .875rem; }
+.rcard-row:last-of-type { border-bottom: 0; }
+.rcard-skills .eyebrow { margin-bottom: 6px; }
+.rcard-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 640px) { .rcard-row:not(.verify-row) { grid-template-columns: 8.5rem minmax(0, 1fr) 3rem 8.25rem; } }
+.rcard-band { display: none; justify-content: flex-end; } @media (min-width: 640px) { .rcard-band { display: flex; } }
+.rcard-picks { display: grid; gap: 12px; margin-top: 18px; }
+@media (min-width: 520px) { .rcard-picks { grid-template-columns: 1fr 1fr; } }
+.pick { padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); }
+.pick-l { display: flex; align-items: center; gap: 7px; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+.pick-v { margin-top: 4px; font-size: 1.0625rem; font-weight: 650; letter-spacing: -.01em; }
+.pick-good .pick-l .ic { color: #16A34A; } .pick-work .pick-l .ic { color: var(--red); }
+.rcard-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 20px; padding: 18px 28px 22px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.rcard-verified { min-width: 0; max-width: 560px; }
+.rcard-ver-t { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 1rem; }
+.rcard-ver-t .ic { color: var(--red); }
+.rcard-verified .small { margin-top: 4px; }
+.rcard-code { word-break: break-all; }
+.rcard-qr { flex: none; width: 112px; height: 112px; padding: 6px; background: #fff; border: 1px solid var(--line-2); border-radius: 12px; font-size: .75rem; color: var(--fg-3); }
+.rcard-qr svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 519px) { .rcard-foot { flex-direction: column-reverse; align-items: flex-start; } .rcard-name { font-size: 1.625rem; } .rcard-head, .rcard-body, .rcard-foot { padding-left: 18px; padding-right: 18px; } }
+
+/* ---------- verify page ---------- */
+.verify { padding: 28px 24px; } @media (min-width: 640px) { .verify { padding: 36px 40px; } }
+.verify.empty { text-align: center; padding-top: 48px; padding-bottom: 48px; }
+.verify-ok { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.verify-ok > .ic { width: 28px; height: 28px; color: #16A34A; }
+.verify-t { font-weight: 650; font-size: 1.0625rem; }
+.verify-name { font-size: 1.75rem; line-height: 1.15; font-weight: 650; letter-spacing: -.028em; }
+.verify-overall { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; font-size: 1.0625rem; }
+.verify-overall b { font-size: 1.5rem; letter-spacing: -.03em; }
+.verify-list { margin-top: 14px; }
+.verify-foot { margin-top: 20px; }
+
+/* ---------- print: one A4 landscape page ---------- */
+@media print {
+  @page { size: A4 landscape; margin: 9mm; }
+  html, body { background: #fff !important; }
+  .card-wrap { max-width: none !important; padding: 0 !important; }
+  .rcard { border: 1px solid #ccc; box-shadow: none; border-radius: 10px; break-inside: avoid; }
+  .rcard-body { grid-template-columns: 78mm minmax(0, 1fr) !important; gap: 10mm !important; padding: 7mm 9mm 2mm !important; }
+  .rcard-head { padding: 7mm 9mm 0 !important; }
+  .rcard-foot { padding: 5mm 9mm 6mm !important; margin-top: 4mm; }
+  .rcard-row { padding: 6px 0 !important; grid-template-columns: 8.5rem minmax(0, 1fr) 3rem 8.25rem !important; }
+  .rcard-band { display: flex !important; }
+  .rcard-picks { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
+  .rcard-name { font-size: 24pt; } .rcard-ring { width: 150px; height: 150px; margin-top: 16px; } .sv .wrap { padding: 0 !important; }
+  .rcard::before, .bar > i, .chip, .pick, .rcard-foot, .sv-ring .val, .sv-verdict { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-print, .topbar, .toasts, .overlay { display: none !important; }
+}
+
+
+/* ---------- 2026 premium layer: the card reads as a certificate ---------- */
+.rcard { border-color: rgba(10,10,11,.1); border-radius: 20px; box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 1px 2px rgba(10,10,11,.05), 0 24px 60px -28px rgba(10,10,11,.28);
+  background: radial-gradient(900px 300px at 100% 0%, #FBFBFC, transparent 60%), #fff; }
+.rcard::before { height: 4px; background: linear-gradient(90deg, var(--red) 0 30%, #17171C 30% 31%, transparent 31%); }
+.rcard::after { content: ""; position: absolute; right: -40px; top: 40px; width: 320px; height: 320px; opacity: .035; pointer-events: none;
+  background: url("../brand/logo-mark.svg") center / contain no-repeat; }
+.rcard > * { position: relative; z-index: 1; }
+.rcard-head { padding-top: 32px; }
+.rcard-head .eyebrow { font-family: var(--mono); font-size: .6875rem; letter-spacing: .1em; }
+.rcard-name { font-weight: 600; letter-spacing: -.04em; font-size: 2rem; }
+.rcard-row { border-bottom-color: rgba(10,10,11,.07); }
+.rcard .bar { height: 6px; }
+.pick { border-color: rgba(10,10,11,.08); border-radius: 12px; background: #FAFAFB; }
+.pick-l { font-family: var(--mono); font-size: .6875rem; letter-spacing: .08em; }
+.rcard-foot { border-top: 1px dashed rgba(10,10,11,.14); background: #FAFAFB; }
+.rcard-code { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(10,10,11,.08); background: #fff; }
+.rcard-qr { border-radius: 14px; border-color: rgba(10,10,11,.12); }
+.verify { border-radius: 20px; position: relative; overflow: hidden; }
+.verify:not(.empty)::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: #16A34A; }
+.verify-ok > .ic { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--green-50); border: 1px solid var(--green-100); box-sizing: border-box; }
+.verify-name { font-weight: 600; letter-spacing: -.04em; font-size: 2rem; }
+.verify-overall b { font-weight: 600; font-size: 1.75rem; letter-spacing: -.04em; }
+@media print { .rcard::after { display: none; } .rcard { box-shadow: none; } }

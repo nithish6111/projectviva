@@ -1,0 +1,85 @@
+/* Training plan page (templates/plan.html). Tokens + components come from app.css / pages.css. */
+.plan-wrap { max-width: 980px; }
+.plan-meta { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.plan-meta span + span::before { content: "·"; margin: 0 10px; color: var(--fg-4); }
+.rot-180 { transform: rotate(180deg); }
+.print-only { display: none; }
+.plan-wrap > .card { margin-bottom: 20px; }
+
+/* Agenda timeline */
+.agenda { list-style: none; margin: 0; padding: 8px 20px 16px; position: relative; }
+.agenda li { display: grid; grid-template-columns: 52px 14px 1fr auto; align-items: center; gap: 12px; min-height: 40px; position: relative; font-size: .9375rem; }
+.agenda li::before { content: ""; position: absolute; left: 52px; margin-left: 12px; top: 0; bottom: 0; width: 1px; background: var(--line-2); }
+.agenda li:first-child::before { top: 50%; } .agenda li:last-child::before { bottom: 50%; }
+.ag-time { color: var(--fg-4); font-size: .8125rem; }
+.ag-dot { width: 9px; height: 9px; margin-left: 0; border-radius: 50%; background: #fff; border: 2px solid var(--red); position: relative; z-index: 1; justify-self: center; }
+.agenda .is-edge .ag-dot { background: var(--red); }
+.ag-title { min-width: 0; }
+.ag-min { color: var(--fg-3); font-size: .8125rem; }
+
+/* One weak area */
+.plan-area-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.plan-area-h .h2 { font-size: 1.25rem; font-weight: 650; letter-spacing: -.02em; }
+.plan-area-n { margin-left: auto; }
+.plan-area-b { padding: 4px 20px 8px; }
+.plan-row { display: grid; grid-template-columns: 170px 1fr; gap: 6px 24px; padding: 16px 0; border-top: 1px solid var(--line); font-size: .9375rem; line-height: 1.55; color: var(--fg-2); }
+.plan-row:first-child { border-top: 0; }
+.plan-k { display: flex; align-items: flex-start; gap: 8px; font-size: .6875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); padding-top: 3px; }
+.plan-k .ic { width: 14px; height: 14px; flex: none; color: var(--red-600); }
+.plan-min { margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--fg-4); }
+.plan-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.plan-lab > :not(.plan-k) { grid-column: 2; }
+.plan-lab { background: var(--surface-2); margin: 0 -20px; padding-left: 20px; padding-right: 20px; }
+.plan-steps, .plan-qs { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.plan-qs { margin-top: 0; }
+.plan-steps li::marker, .plan-qs li::marker { font-family: var(--mono); font-size: .8125rem; color: var(--fg-4); }
+
+/* Round 2 callout */
+.plan-next-b { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 22px 24px; }
+.plan-next-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--red-50); border: 1px solid var(--red-100); color: var(--red-600); }
+.plan-next-ic .ic { width: 22px; height: 22px; }
+
+@media (max-width: 719px) {
+  .plan-row { grid-template-columns: 1fr; gap: 8px; }
+  .plan-lab > :not(.plan-k) { grid-column: 1; }
+  .plan-area-n { margin-left: 0; width: 100%; }
+  .agenda { padding: 8px 14px 14px; }
+  .agenda li { grid-template-columns: 44px 14px 1fr auto; gap: 8px; font-size: .875rem; }
+  .agenda li::before { left: 44px; margin-left: 8px; }
+  .head-actions > * { flex: 1 1 auto; } .head-actions form { display: contents; }
+  .plan-next-b .btn { width: 100%; }
+}
+
+/* ---------- Print / Download PDF: A4, no app chrome, one weak area per page ---------- */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; font-size: 11pt; }
+  .print-only { display: block !important; }
+  .no-print, .head-actions, .topbar, .sidebar, .subnav, .overlay, .toasts { display: none !important; }
+  .plan-wrap { max-width: none !important; padding: 0 !important; }
+  .plan-letterhead { padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #D3172B; }
+  .plan-letterhead img { height: 30px; width: auto; display: block; }
+  .page-head { margin-bottom: 14px; }
+  .h1 { font-size: 22pt !important; }
+  .card { box-shadow: none !important; border-color: #D8D8DE !important; border-radius: 8px !important; margin-bottom: 12px !important; }
+  .plan-agenda { break-inside: avoid; }
+  .plan-area { break-before: page; }
+  .plan-row, .plan-lab li, .plan-qs li { break-inside: avoid; }
+  .plan-row { padding: 10px 0; grid-template-columns: 130px 1fr; }
+  .plan-lab { background: #F4F4F6 !important; margin: 0 -20px; padding-left: 20px; padding-right: 20px; }
+  .plan-row { grid-template-columns: 150px 1fr; }
+  .plan-min { display: block; margin-left: 6px; white-space: nowrap; }
+  .plan-k { flex-wrap: wrap; }
+  .plan-next { break-before: page; break-inside: avoid; }
+  .chip, .rank, .plan-lab, .plan-next-ic, .ag-dot, .plan-letterhead { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .js .reveal { opacity: 1 !important; transform: none !important; }
+}
+
+/* "Generate training plan" row under the Top 3 weaknesses on the batch dashboard */
+.plan-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
+@media (max-width: 639px) { .plan-cta .btn { width: 100%; } }
+
+/* Tailwind preflight removes list markers; put them back for plan lists */
+.plan-list { list-style: disc; } .plan-steps, .plan-qs { list-style: decimal; }
+.plan-list li::marker { color: var(--fg-4); }
+.with-sidebar .plan-wrap { margin-left: 0; }

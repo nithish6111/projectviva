@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{# Improvement leaderboard. Expects: batch, podium[], rest[], ranked[], n_both, areas[], earned{}, badge_defs. #}
+{% block title %}Most improved · {{ batch.name }} · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('trainer') }}">Home</a>{{ icon('chevron-right') }}<a href="{{ url_for('trainer_batch', batch_id=batch.id, round=2) }}">{{ batch.name }}</a>{{ icon('chevron-right') }}<span class="cur">Most improved</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse"></span>Round 1 to Round 2</span>{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block main_class %}wrap tx-wrap{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% set tx_batch = batch %}{% set batch = none %}{% include "_trainer_sidebar.html" %}{% endblock %}
+{% macro initials(n) %}{{ (n.split()|map('first')|join(''))[:2]|upper }}{% endmacro %}
+{% macro bdg(k) %}{% for key, name, desc, ic in badge_defs if key == k %}<span class="tx-badge tx-b-{{ key }}" title="{{ desc }}">{{ icon(ic) }}{{ name }}</span>{% endfor %}{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="h1 h1-app">Most improved</h1>
+    <p class="page-sub"><span>{{ batch.name }}</span><span class="tnum">{{ ranked|length }} of {{ n_both }} students improved</span><span class="ps-d">Ranked by points gained, not raw score</span></p>
+  </div>
+</div>
+
+{% if podium %}
+<section class="tx-podium" aria-label="Top three improvers">
+  {% for idx in (1, 0, 2) if podium|length > idx %}{% set r = podium[idx] %}
+  <article class="card tx-pod tx-pod-{{ idx + 1 }} reveal" style="--d:{{ idx * 80 }}ms">
+    <span class="tx-place tnum">{{ idx + 1 }}</span>
+    <span class="avatar tx-pod-av">{{ initials(r.name) }}</span>
+    <p class="tx-pod-name truncate">{{ r.name }}</p>
+    <p class="tx-pod-delta tnum">+{{ r.delta }}<span>pts</span></p>
+    <p class="small muted tnum">{{ r.ov[1] }}% <span aria-hidden="true">→</span><span class="sr-only"> to </span> {{ r.ov[2] }}%</p>
+    <div class="tx-pod-badges">{% for b in r.badges %}{{ bdg(b) }}{% endfor %}</div>
+  </article>
+  {% endfor %}
+</section>
+
+{% if areas %}
+<section class="card mt-6 reveal">
+  <div class="card-h"><div><p class="card-title">{{ icon('trending-up') }}Most improved area</p><p class="card-sub">Batch average gain per skill area, Round 1 to Round 2</p></div></div>
+  <div class="tx-strip">
+    {% for a in areas %}
+    <div class="tx-strip-i {{ 'is-top' if loop.first }}">
+      <p class="tx-strip-a">{{ a.area }}{% if loop.first %} <span class="chip chip-green">Most improved</span>{% endif %}</p>
+      <p class="tx-strip-d tnum {{ 'is-up' if a.delta > 0 }}">{{ '%+d'|format(a.delta) }}<span>pts</span></p>
+      <div class="bar bar-thin"><i data-w="{{ [a.delta, 0]|max * 2 }}" data-color="{{ '#16A34A' if loop.first else '#B8B8C0' }}"></i></div>
+      <p class="small muted tnum">{{ a.r1 }}% → {{ a.r2 }}%</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="tx-two mt-6">
+  <section class="card reveal">
+    <div class="card-h"><div><p class="card-title">{{ icon('award') }}Badges earned</p><p class="card-sub">Hover a badge for how it is earned</p></div></div>
+    <ul class="tx-badge-list">
+      {% for key, name, desc, ic in badge_defs %}
+      <li><div class="tx-badge-h">{{ bdg(key) }}<span class="small muted">{{ desc }}</span></div>
+        <p class="small">{% if earned[key] %}{{ earned[key][:6]|map(attribute='name')|join(', ') }}{% if earned[key]|length > 6 %} <span class="muted">+{{ earned[key]|length - 6 }} more</span>{% endif %}{% else %}<span class="muted">Not earned yet. A good goal for the next round.</span>{% endif %}</p></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card reveal">
+    <div class="card-h"><div><p class="card-title">{{ icon('users') }}Rising stars</p><p class="card-sub">Ranks 4 to 10 by gain</p></div></div>
+    {% if rest %}
+    <ol class="tx-rest" start="4">
+      {% for r in rest %}
+      <li><span class="tx-rest-n tnum">{{ r.rank }}</span><span class="avatar">{{ initials(r.name) }}</span>
+        <div class="min-w-0 flex-1"><p class="truncate font-medium">{{ r.name }}</p><div class="tx-pod-badges">{% for b in r.badges %}{{ bdg(b) }}{% endfor %}</div></div>
+        <div class="text-right"><p class="tnum font-semibold tx-up">+{{ r.delta }}</p><p class="small muted tnum">{{ r.ov[1] }}→{{ r.ov[2] }}</p></div></li>
+      {% endfor %}
+    </ol>
+    {% else %}<div class="card-b"><p class="small muted">Everyone else is on the podium.</p></div>{% endif %}
+  </section>
+</div>
+<p class="small muted tx-note">{{ icon('info') }}<span>Only improvements are shown. Every student who gained points counts as progress, and nobody is listed at the bottom.</span></p>
+{% else %}
+<div class="card empty empty-dash"><div class="empty-ic">{{ icon('award') }}</div><p class="font-semibold">No improvement to show yet</p><p class="small muted mt-1 max-w-md mx-auto">The leaderboard ranks students by points gained, so it needs students who finished both Round 1 and Round 2.</p>
+  <div class="flex flex-wrap justify-center gap-2 mt-5"><a href="{{ url_for('trainer_batch', batch_id=batch.id) }}" class="btn btn-secondary">Back to batch</a><a href="{{ url_for('trainer_batch', batch_id=batch.id, round=2) }}#join" class="btn btn-primary">{{ icon('play') }}Start Round 2</a></div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/trainer-extra.js') }}"></script>{% endblock %}

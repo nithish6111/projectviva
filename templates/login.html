@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, logo %}
+{# Trainer login. Expects: error (or None), email, next. Errors stay generic: "Wrong email or password". #}
+{% block title %}Trainer login · ProjectViva{% endblock %}
+{% block main_class %}auth-main{% endblock %}
+{% block crumbs %}<span class="cur">Trainer login</span>{% endblock %}
+
+{% block content %}
+<div class="auth">
+  <section class="card auth-card" aria-labelledby="login-h">
+    <div class="auth-head">
+      {{ logo(40) }}
+      <h1 class="auth-t" id="login-h">Log in to ProjectViva</h1>
+      <p class="small muted">Trainer workspace: batch heatmaps, training plans and Round 2 results.</p>
+    </div>
+    {% if error %}<div class="alert alert-error auth-alert" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required autocomplete="username" value="{{ email }}" class="input" placeholder="you@institute.edu" autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" class="input">
+      </div>
+      <button class="btn btn-primary btn-lg w-full" type="submit">Log in{{ icon('arrow-right', 'ic-arrow') }}</button>
+    </form>
+    <div class="auth-foot">
+      <p>No account? Ask your institute admin to run <span class="kbd">python create_trainer.py</span></p>
+    </div>
+  </section>
+  <a class="auth-alt" href="{{ url_for('student_start') }}">{{ icon('cap') }}<span>Student? <b>Start your viva</b>, no login needed</span>{{ icon('arrow-right', 'ic-arrow') }}</a>
+  <p class="auth-note">{{ icon('shield') }}Trainer pages show every student's scores, so they need an account.</p>
+</div>
+<style>
+  .auth-main { flex: 1; display: grid; place-items: center; padding: 48px 16px 64px;
+    position: relative; isolation: isolate; }
+  .auth-main::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background-image: radial-gradient(circle at 1px 1px, rgba(16,16,24,.08) 1px, transparent 0); background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 30%, transparent 100%); mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 30%, transparent 100%); }
+  .auth { width: 100%; max-width: 420px; display: grid; gap: 16px; }
+  .auth-card { padding: 32px; box-shadow: var(--sh-2); border-radius: 16px; }
+  .auth-head { display: grid; justify-items: center; text-align: center; gap: 8px; }
+  .auth-t { margin-top: 12px; font-size: 1.375rem; font-weight: 650; letter-spacing: -.028em; }
+  .auth-alert { margin: 24px 0 0; }
+  .auth-form { margin-top: 24px; display: grid; gap: 16px; } .auth-form .btn { margin-top: 8px; }
+  .auth-foot { margin: 24px -32px -32px; padding: 14px 32px; border-top: 1px solid var(--hair); background: var(--surface-2); border-radius: 0 0 var(--r-lg) var(--r-lg); font-size: .8125rem; color: var(--fg-3); text-align: center; }
+  .auth-alt { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--hair); background: var(--surface); font-size: .875rem; color: var(--fg-2); transition: border-color .15s; }
+  .auth-alt:hover { border-color: var(--line-2); } .auth-alt > .ic:first-child { color: var(--red); } .auth-alt b { font-weight: 600; color: var(--fg); } .auth-alt .ic-arrow { margin-left: auto; color: var(--fg-4); }
+  .auth-note { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: .75rem; color: var(--fg-4); text-align: center; }
+  @media (max-width: 480px) { .auth-main { padding-top: 24px; } .auth-card { padding: 24px 20px; } .auth-foot { margin: 20px -20px -24px; padding: 14px 20px; } }
+</style>
+{% endblock %}

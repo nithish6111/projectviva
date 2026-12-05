@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{# Friendly "AI / GitHub could not be reached" state. Never shows invented scores.
+   Expects: title, message, retry_url, retry_method ("get" or "post"), retry_fields (dict, POST only),
+   back_url, back_label. #}
+{% block title %}Please try again · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">{% endblock %}
+{% block main_class %}wrap-narrow{% endblock %}
+{% block crumbs %}<span class="cur">Please try again</span>{% endblock %}
+
+{% block content %}
+<section class="sv-panel card-raised sv-err" role="alert">
+  <div class="sv-err-ic">{{ icon('alert') }}</div>
+  <h1 class="sv-err-t">{{ title or 'Could not reach the AI right now, please try again' }}</h1>
+  <p class="sv-err-d">{{ message or 'Nothing was lost. Wait a few seconds and press Retry.' }}</p>
+  <div class="sv-err-acts">
+    {% if retry_url %}
+      {% if retry_method == 'post' %}
+      <form method="post" action="{{ retry_url }}" data-loading="Trying again..." data-sub="This usually takes a few seconds">
+        {% for k, v in (retry_fields or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <button class="btn btn-primary btn-lg w-full" type="submit">{{ icon('rotate') }}Retry</button>
+      </form>
+      {% else %}
+      <a class="btn btn-primary btn-lg" href="{{ retry_url }}" data-retry>{{ icon('rotate') }}Retry</a>
+      {% endif %}
+    {% endif %}
+    {% if back_url %}<a class="btn btn-secondary btn-lg" href="{{ back_url }}">{{ back_label or 'Go back' }}</a>{% endif %}
+  </div>
+</section>
+
+{# Reassurance for students only (the trainer plan page reuses this template). #}
+{% if (request.endpoint or '').startswith('student') %}
+<section class="sv-panel mt-4">
+  <div class="sv-panel-b">
+    <p class="sv-label">Good to know</p>
+    <ul class="sv-err-list">
+      <li>{{ icon('shield') }}<span>No score was made up. ProjectViva only shows marks the AI actually gave.</span></li>
+      <li>{{ icon('check') }}<span>Anything you already answered is saved. Retry sends the same request again.</span></li>
+      <li>{{ icon('info') }}<span>If it keeps failing, check the repo is public and your internet is on, or tell your trainer.</span></li>
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* GET retry: show the same loader as a form submit while the page reloads. */
+(function () {
+  var a = document.querySelector('[data-retry]'); if (!a) return;
+  a.addEventListener('click', function () {
+    var o = document.getElementById('overlay'); if (!o) return;
+    document.getElementById('overlay-text').textContent = 'Trying again...';
+    document.getElementById('overlay-sub').textContent = 'This usually takes a few seconds';
+    document.getElementById('overlay-steps').hidden = true; o.hidden = false;
+  });
+})();
+</script>
+{% endblock %}

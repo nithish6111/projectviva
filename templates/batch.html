@@ -1,0 +1,442 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, band_chip %}
+{% block title %}{{ batch.name }} · Round {{ round_no }} · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/plan.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('trainer') }}">Home</a>{{ icon('chevron-right') }}<span class="cur">{{ batch.name }}</span>{% endblock %}
+{% block status %}<span class="status-pill live-pill" id="live-pill" hidden><span class="pulse is-red"></span><span id="live-pill-t">LIVE</span></span><span class="status-pill"><span class="pulse {{ '' if round_no == 2 else 'is-amber' }}"></span>Round {{ round_no }} · {{ 'after training' if round_no == 2 else 'baseline' }}</span>{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block main_class %}wrap wrap-wide{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% include "_trainer_sidebar.html" %}{% endblock %}
+
+{% block content %}
+{# ---- KPI numbers worked out from the data the route already passes ---- #}
+{% set ns = namespace(s1=0, n1=0, s2=0, n2=0, done=0, best=None, best_d=None) %}
+{% for a in SKILL_AREAS %}
+  {% if avg[1][a] is not none %}{% set ns.s1 = ns.s1 + avg[1][a] %}{% set ns.n1 = ns.n1 + 1 %}{% endif %}
+  {% if avg[2][a] is not none %}{% set ns.s2 = ns.s2 + avg[2][a] %}{% set ns.n2 = ns.n2 + 1 %}{% endif %}
+  {% if delta[a] is not none and (ns.best_d is none or delta[a] > ns.best_d) %}{% set ns.best = a %}{% set ns.best_d = delta[a] %}{% endif %}
+{% endfor %}
+{% for r in rows %}{% if r.overall is not none %}{% set ns.done = ns.done + 1 %}{% endif %}{% endfor %}
+{% set avg_r = {1: ((ns.s1 / ns.n1)|round|int if ns.n1 else None), 2: ((ns.s2 / ns.n2)|round|int if ns.n2 else None)} %}
+{% set batch_avg = avg_r[round_no] %}
+{% set other = 1 if round_no == 2 else 2 %}
+{% set short = {'Authentication': 'Auth', 'Code Structure': 'Structure', 'Deployment': 'Deploy'} %}
+
+<!-- Header + round toggle -->
+<div class="page-head" id="overview">
+  <div>
+    <h1 class="h1 h1-app break-words">{{ batch.name }}</h1>
+    <p class="page-sub"><span class="tnum">{{ batch.students|length }} {{ 'student' if batch.students|length == 1 else 'students' }}</span><span class="tnum">{{ ns.done }} finished Round {{ round_no }}</span><span class="ps-d">Readiness = average viva score per skill area</span></p>
+    {% set txp = tx_reviewed_pct(batch) %}{% if txp is not none %}<a href="{{ url_for('trainer_x.review', batch_id=batch.id) }}" class="chip tx-trust-chip {{ 'chip-green' if txp >= 80 else 'chip-amber' if txp >= 40 else '' }}" title="Share of this batch's questions you have reviewed">{{ icon('check') }}Questions reviewed: <b class="tnum">{{ txp }}%</b></a>{% endif %}
+  </div>
+  <div class="head-actions">
+  <button type="button" class="btn btn-secondary live-toggle" id="live-toggle" aria-pressed="false" title="Update this dashboard every 3 seconds"><span class="live-dot" aria-hidden="true"></span>Live</button>
+  <nav class="seg" id="round-toggle" data-thumb data-round="{{ round_no }}" aria-label="Choose round">
+    <a href="?round=1" data-r="1" class="{{ 'is-on' if round_no == 1 }}" {{ 'aria-current=page' if round_no == 1 }}>{{ icon('rotate') }}Round 1 · baseline</a>
+    <a href="?round=2" data-r="2" class="{{ 'is-on' if round_no == 2 }}" {{ 'aria-current=page' if round_no == 2 }}>{{ icon('trending-up') }}Round 2 · after</a>
+  </nav>
+  </div>
+</div>
+
+<!-- Live mode: judges scan this QR to take the viva on their own phone -->
+<section class="card join {{ 'is-first' if not rows }}" id="join" data-url="{{ join.url }}">
+  <div class="join-qr" id="join-qr" role="img" aria-label="QR code to join the viva"></div>
+  <div class="join-body">
+    <p class="join-k"><span class="dot dot-red"></span>Join link · Round {{ round_no }}</p>
+    <p class="h2 mt-1">{{ 'Share this with your students to start' if not rows else 'Students join the viva here' }}</p>
+    <p class="card-sub">Scan with a phone camera or open the link. Each student's row appears on this dashboard when they finish.</p>
+    <div class="join-url"><span class="mono" id="join-url">{{ join.url }}</span><button type="button" class="btn btn-ghost btn-xs" id="join-copy">{{ icon('clipboard') }}Copy</button></div>
+    {% if not join.reachable %}<p class="hint is-bad">{{ icon('alert') }}<span>Server is local-only. Restart with <span class="mono">HOST=0.0.0.0</span> so phones on the same Wi-Fi can open this link.</span></p>{% endif %}
+    <div class="join-actions"><button type="button" class="btn btn-secondary" id="qr-open">{{ icon('grid') }}Show QR fullscreen</button></div>
+  </div>
+</section>
+
+<!-- KPI cards -->
+<section class="kpis">
+  <div class="card kpi reveal" data-kpi="students">
+    <p class="kpi-l">{{ icon('users') }}Students</p>
+    <p class="kpi-n tnum" id="kpi-total" data-count="{{ batch.students|length }}">{{ batch.students|length }}</p>
+    <div class="bar bar-thin mt-3"><i data-w="{{ (ns.done / (rows|length or 1) * 100)|round|int }}" data-color="#17171C" id="kpi-bar"></i></div>
+    <p class="kpi-f" data-f>{{ ns.done }} finished Round {{ round_no }}</p>
+  </div>
+  <div class="card kpi reveal" style="--d:60ms" data-kpi="ready">
+    <p class="kpi-l">{{ icon('target') }}Batch readiness</p>
+    <div class="kpi-row">
+      <p class="kpi-n tnum">{% if batch_avg is not none %}<span data-count="{{ batch_avg }}">{{ batch_avg }}</span><span class="kpi-u">%</span>{% else %}–{% endif %}</p>
+      {% if round_no == 2 and batch_avg is not none and avg_r[1] is not none %}{% set d = batch_avg - avg_r[1] %}
+      <span class="chip delta {{ 'chip-green' if d >= 0 else 'chip-red' }}">{{ '%+d'|format(d) }}% vs R1</span>
+      {% elif round_no == 1 and avg_r[2] is not none %}<span class="chip delta">R2: {{ avg_r[2] }}%</span>{% endif %}
+    </div>
+    <svg class="spark" data-spark="{% for a in SKILL_AREAS %}{{ sel_avg[a] if sel_avg[a] is not none else '' }}{{ ',' if not loop.last }}{% endfor %}" aria-hidden="true"></svg>
+    <p class="kpi-f">Average of 8 skill areas</p>
+  </div>
+  <div class="card kpi reveal" style="--d:120ms" data-kpi="weak">
+    <p class="kpi-l">{{ icon('flame') }}Weakest area</p>
+    {% if weaknesses %}
+    <div class="kpi-row"><p class="kpi-n tnum" style="color:{{ '#B80F25' if weaknesses[0].pct < 50 else '#B45309' if weaknesses[0].pct < 70 else '#15803D' }}"><span data-count="{{ weaknesses[0].pct }}">{{ weaknesses[0].pct }}</span><span class="kpi-u">%</span></p></div>
+    <svg class="spark" data-kind="bars" data-spark="{% for a in SKILL_AREAS %}{{ sel_avg[a] or 0 }}{{ ',' if not loop.last }}{% endfor %}" data-colors="{% for a in SKILL_AREAS %}{{ ('#D3172B' if weaknesses[0].pct < 50 else '#E8930C' if weaknesses[0].pct < 70 else '#16A34A') if a == weaknesses[0].area else '#E4E4E9' }}{{ ',' if not loop.last }}{% endfor %}" aria-hidden="true"></svg>
+    <p class="kpi-f">{{ weaknesses[0].area }}</p>
+    {% else %}<p class="kpi-n">–</p><p class="kpi-f">No data yet</p>{% endif %}
+  </div>
+  <div class="card kpi kpi-dark reveal" style="--d:180ms" data-kpi="gain">
+    <p class="kpi-l">{{ icon('trending-up') }}Biggest gain</p>
+    {% if has_r2 and ns.best %}
+    <div class="kpi-row"><p class="kpi-n tnum text-[#4ADE80]">+<span data-count="{{ ns.best_d }}">{{ ns.best_d }}</span><span class="kpi-u">%</span></p></div>
+    <svg class="spark" data-kind="bars" data-spark="{% for a in SKILL_AREAS %}{{ [delta[a] or 0, 0]|max }}{{ ',' if not loop.last }}{% endfor %}" data-colors="{% for a in SKILL_AREAS %}{{ '#4ADE80' if a == ns.best else '#3F3F46' }}{{ ',' if not loop.last }}{% endfor %}" aria-hidden="true"></svg>
+    <p class="kpi-f">{{ ns.best }} · Round 1 to Round 2</p>
+    {% else %}<p class="kpi-n">–</p><p class="kpi-f">Run Round 2 after training</p>{% endif %}
+  </div>
+</section>
+
+<!-- Heatmap: students (rows) x skill areas (columns) -->
+<section class="card card-raised mt-6 reveal" id="heatmap">
+  <div class="card-h">
+    <div><p class="card-title">{{ icon('grid') }}Readiness heatmap <span class="muted font-normal">· Round {{ round_no }}</span></p><p class="card-sub">Hover a cell to trace its student and skill. Click a name for the report.</p></div>
+    <div class="legend" aria-label="Colour scale from 0 to 100 percent"><span>0</span><span class="legend-bar" aria-hidden="true"></span><span>100%</span></div>
+  </div>
+  <div class="heat-wrap">
+    <table class="heat" data-crosshair id="heat-table">
+      <thead><tr>
+        <th class="heat-name" scope="col">Student</th>
+        {% for a in SKILL_AREAS %}<th scope="col" data-col="{{ loop.index }}"><span class="hide-md">{{ short.get(a, a) }}</span><span class="show-md">{{ a }}</span></th>{% endfor %}
+        <th scope="col" data-col="9">Overall</th>
+      </tr></thead>
+      <tbody>
+        <tr class="heat-avg" id="heat-avg">
+          <th scope="row" class="heat-name">Batch average</th>
+          {% for a in SKILL_AREAS %}{% set v = sel_avg[a] %}
+          <td data-col="{{ loop.index }}"><div class="cell" tabindex="0" {% if v is not none %}data-heat="{{ v }}"{% endif %} data-tip="<b>Batch average</b><br>{{ a }}: {{ v ~ '%' if v is not none else 'no data' }}{% if delta[a] is not none %}<br><span class='t-muted'>R1 to R2: {{ '%+d'|format(delta[a]) }}%</span>{% endif %}">{{ v if v is not none else '–' }}</div></td>
+          {% endfor %}
+          <td data-col="9"><div class="cell" {% if batch_avg is not none %}data-heat="{{ batch_avg }}"{% endif %}>{{ batch_avg if batch_avg is not none else '–' }}</div></td>
+        </tr>
+        {% for r in rows %}{% set sel = r.sessions.get(round_no) %}
+        <tr data-sid="{{ r.student.id }}" data-fin="{{ 1 if sel else 0 }}">
+          <th scope="row" class="heat-name">{% if sel %}<a href="{{ url_for('student_report', session_id=sel.id) }}">{{ r.student.name }}</a>{% else %}{{ r.student.name }}{% endif %}</th>
+          {% for a in SKILL_AREAS %}{% set v = r.pcts[a] %}
+          <td data-col="{{ loop.index }}"><div class="cell {{ 'is-empty' if v is none }}" {% if v is not none %}data-heat="{{ v }}" tabindex="0" data-tip="<b>{{ r.student.name }}</b><br>{{ a }}: {{ v }}% <span class='t-muted'>· {{ {'red': 'needs work', 'amber': 'getting there', 'green': 'ready'}[v|band] }}</span>"{% endif %}>{{ v if v is not none else '–' }}</div></td>
+          {% endfor %}
+          <td data-col="9"><div class="cell cell-overall {{ 'is-empty' if r.overall is none }}" {% if r.overall is not none %}data-heat="{{ r.overall }}"{% endif %}>{{ r.overall if r.overall is not none else '–' }}</div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="empty empty-sm heat-empty" id="heat-empty" {{ 'hidden' if rows }}><div class="empty-ic">{{ icon('grid') }}</div><p class="font-semibold">The heatmap fills in as students finish</p><p class="small muted mt-1">One row per student, one column per skill area. Turn on Live to watch it update.</p></div>
+</section>
+
+<div class="dash-split mt-6">
+  <!-- Before vs after -->
+  <section class="card reveal" id="compare">
+    <div class="card-h"><div><p class="card-title">{{ icon('chart') }}Before vs after training</p><p class="card-sub">Average readiness per skill area, Round 1 vs Round 2</p></div></div>
+    <div class="card-b">
+      {% if has_r2 %}
+      <div class="chart-box h-72 md:h-80"><div class="chart-skel" aria-hidden="true"><i style="height:46%"></i><i style="height:62%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:64%"></i><i style="height:44%"></i><i style="height:58%"></i></div><canvas id="cmp" aria-label="Grouped bar chart of Round 1 and Round 2 readiness per skill area"></canvas></div>
+      <div class="flex flex-wrap gap-2 mt-5">
+        {% for a in SKILL_AREAS %}{% if delta[a] is not none %}
+        <span class="chip"><span>{{ a }}</span><b class="delta-t {{ 'is-up' if delta[a] > 0 else 'is-down' if delta[a] < 0 }}">{{ '%+d'|format(delta[a]) }}%</b></span>
+        {% endif %}{% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="empty-ic">{{ icon('chart') }}</div><p class="font-semibold">No Round 2 data yet</p><p class="small muted mt-1">Run Round 2 after training to see the jump.</p></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Top 3 weaknesses as action cards -->
+  <section id="weak" class="flex flex-col gap-3">
+    <div class="flex items-center justify-between reveal"><p class="card-title">{{ icon('flame') }}Top 3 batch weaknesses</p><span class="small muted">Round {{ round_no }}</span></div>
+    <div class="flex flex-col gap-3" data-live-weak>
+    {% for w in weaknesses %}
+    <article class="card action reveal" style="--d:{{ loop.index0 * 80 }}ms">
+      <div class="flex items-center gap-3">
+        <span class="rank">{{ loop.index }}</span>
+        <p class="font-semibold flex-1 min-w-0 truncate">{{ w.area }}</p>
+        <span class="tnum font-semibold text-lg" style="color:{{ '#B80F25' if w.pct < 50 else '#B45309' if w.pct < 70 else '#15803D' }}">{{ w.pct }}%</span>
+      </div>
+      <div class="bar bar-thin mt-3"><i data-w="{{ w.pct }}"></i></div>
+      <div class="action-rec"><span class="action-tag">{{ icon('zap') }}Training</span><p>{{ w.rec }}</p></div>
+    </article>
+    {% else %}
+    <div class="card empty"><p class="small muted">No scores for this round yet.</p></div>
+    {% endfor %}
+    </div>
+    {% if weaknesses %}
+    <!-- Training plan: GET /trainer/batch/<id>/plan; the loader overlay (data-loading) shows while it builds -->
+    <form method="get" action="{{ url_for('trainer_plan', batch_id=batch.id) }}" class="plan-cta reveal" data-loading="Building your plan..." data-sub="Writing topics, a hands-on lab and check questions" data-steps="Reading the weak areas|Choosing what to teach first|Writing hands-on steps|Writing check questions">
+      <input type="hidden" name="round" value="{{ round_no }}">
+      <button type="submit" class="btn btn-primary">{{ icon('sparkles') }}Generate training plan<svg class="ic ic-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+      <p class="small muted">A ready-to-run session for these 3 areas. Export as PDF.</p>
+    </form>
+    {% endif %}
+    <nav class="card tools reveal" aria-label="Batch tools">
+      <a href="{{ url_for('trainer_x.misconceptions', batch_id=batch.id, round=round_no) }}"><span class="tools-ic">{{ icon('message') }}</span><span><b>Misconceptions</b><small>Wrong beliefs grouped from low answers</small></span>{{ icon('chevron-right') }}</a>
+      <a href="{{ url_for('trainer_x.leaderboard', batch_id=batch.id) }}"><span class="tools-ic">{{ icon('award') }}</span><span><b>Most improved</b><small>Who gained the most from Round 1 to 2</small></span>{{ icon('chevron-right') }}</a>
+      <a href="{{ url_for('trainer_x.review', batch_id=batch.id) }}"><span class="tools-ic">{{ icon('clipboard') }}</span><span><b>Question review</b><small>Approve, flag or reword, add must-ask</small></span>{{ icon('chevron-right') }}</a>
+    </nav>
+  </section>
+</div>
+
+<!-- Searchable, sortable student table -->
+<section class="card mt-6 reveal" id="students">
+  <div class="card-h">
+    <p class="card-title">{{ icon('users') }}Students <span class="muted font-normal tnum">· <span id="st-count">{{ rows|length }}</span></span></p>
+    <div class="input-icon w-full sm:w-72">{{ icon('search') }}<input type="search" class="input input-sm" placeholder="Search students" aria-label="Search students" data-filter="#st-body" data-empty="#no-students" data-count="#st-count"></div>
+  </div>
+  <div class="tbl-wrap">
+    <table class="tbl" data-sortable>
+      <thead><tr>
+        <th scope="col" aria-sort="ascending"><button data-key="s">Student {{ icon('sort') }}</button></th>
+        <th scope="col" class="num"><button data-key="n">R1 {{ icon('sort') }}</button></th>
+        <th scope="col" class="num"><button data-key="n">R2 {{ icon('sort') }}</button></th>
+        <th scope="col" class="num"><button data-key="n">Change {{ icon('sort') }}</button></th>
+        <th scope="col" class="hide-col">Status · R{{ round_no }}</th>
+        <th scope="col" class="num">Reports</th>
+        <th scope="col" class="num">Progress</th>
+      </tr></thead>
+      <tbody id="st-body" data-batch="{{ batch.id }}">
+        {% for r in rows %}
+        {% set o1 = r.sessions[1].overall() if r.sessions.get(1) else None %}{% set o2 = r.sessions[2].overall() if r.sessions.get(2) else None %}
+        {% set ch = (o2 - o1) if o1 is not none and o2 is not none else None %}
+        <tr data-name="{{ r.student.name }}" data-sid="{{ r.student.id }}">
+          {# Hover the name: what the AI understood this student's project to be (summary only, no code). #}
+          {% set rs = r.sessions.get(round_no) %}{% set rp = rs.project() if rs else None %}
+          <td data-v="{{ r.student.name }}"><div class="flex items-center gap-3 min-w-0"><span class="avatar" aria-hidden="true">{{ (r.student.name.split()|map('first')|join(''))[:2]|upper }}</span><span class="font-medium truncate" {% if rp %}title="{{ rp.one_line_summary }} · {{ rp.project_type }} · {{ (rp.tech_stack or [])|join(', ') }}"{% endif %}>{{ r.student.name }}</span></div></td>
+          <td class="num tnum muted" data-v="{{ o1 if o1 is not none else '' }}">{{ o1 ~ '%' if o1 is not none else '–' }}</td>
+          <td class="num tnum muted" data-v="{{ o2 if o2 is not none else '' }}">{{ o2 ~ '%' if o2 is not none else '–' }}</td>
+          <td class="num" data-v="{{ ch if ch is not none else '' }}">{% if ch is not none %}<span class="delta-t {{ 'is-up' if ch > 0 else 'is-down' if ch < 0 }}">{{ '%+d'|format(ch) }}%</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td class="hide-col">{{ band_chip(r.overall) if r.overall is not none else '' }}</td>
+          <td class="num"><div class="inline-flex gap-1.5">{% for rn in (1, 2) %}{% if r.sessions.get(rn) %}<a class="mini-btn" href="{{ url_for('student_report', session_id=r.sessions[rn].id) }}" aria-label="{{ r.student.name }} Round {{ rn }} report">R{{ rn }}</a>{% endif %}{% endfor %}</div></td>
+          <td class="num">{% if r.sessions %}<a class="mini-btn" href="{{ url_for('student_progress', student_id=r.student.id) }}" aria-label="{{ r.student.name }} progress over rounds">Progress</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div id="st-empty" class="empty empty-sm" {{ 'hidden' if rows }}><div class="empty-ic">{{ icon('users') }}</div><p class="font-semibold">No students yet</p><p class="small muted mt-1">Students appear here as soon as they join with the link above.</p></div>
+    <div id="no-students" class="empty" hidden><div class="empty-ic">{{ icon('search') }}</div><p class="font-semibold">No student matches that search</p><p class="small muted mt-1">Try part of a first or last name.</p></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Round toggle: slide the thumb, then navigate.
+  var tg = document.getElementById('round-toggle'), cur = tg.dataset.round;
+  tg.querySelectorAll('a').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      if (a.dataset.r === cur || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      tg.querySelectorAll('a').forEach(function (x) { x.classList.toggle('is-on', x === a); });
+      PV.segThumb(tg);
+      setTimeout(function () { location.href = a.href; }, PV.reducedMotion ? 0 : 280);
+    });
+  });
+
+  // Sidebar scroll-spy
+  var links = document.querySelectorAll('[data-spy]');
+  if (links.length && 'IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (ents) {
+      ents.forEach(function (en) {
+        if (en.isIntersecting) links.forEach(function (l) { l.classList.toggle('is-on', l.dataset.spy === en.target.id); });
+      });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    ['overview', 'heatmap', 'compare', 'weak', 'students'].forEach(function (id) { var el = document.getElementById(id); if (el) spy.observe(el); });
+  }
+
+  // Before vs after grouped bar chart (shared theme: PV.roundBars in app.js); kept on window so Live mode can update it
+  var c = {{ chart|tojson }}, small = window.innerWidth < 640;
+  var labels = c.labels.map(function (l) { return { 'Authentication': 'Auth', 'Code Structure': small ? 'Struct.' : ['Code', 'Structure'], 'Deployment': small ? 'Deploy' : 'Deployment' }[l] || l; });
+  window.PV_cmp = PV.roundBars(document.getElementById('cmp'), labels, c.r1, c.r2);
+})();
+</script>
+
+<!-- Fullscreen QR for the projector (Esc or the button closes it) -->
+<div id="qr-full" class="qr-full" role="dialog" aria-modal="true" aria-label="Join the viva" hidden>
+  <button type="button" class="btn btn-secondary qr-close" id="qr-close">{{ icon('x') }}Close</button>
+  <div class="qr-full-in">
+    <p class="eyebrow eyebrow-red">{{ batch.name }} · Round {{ round_no }}</p>
+    <p class="qr-full-h">Scan to join the viva</p>
+    <div class="qr-full-code" id="qr-full-code"></div>
+    <p class="qr-full-url mono">{{ join.url }}</p>
+  </div>
+</div>
+
+<!-- QR code made in the browser (no external QR web API) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+/* ===== Live mode =====
+   1) QR code + fullscreen QR.  2) Live toggle: poll /api/batch/<id>/live every 3s and patch the
+   page in place (heatmap, KPIs, chart, table). If a poll fails we keep the last data and only
+   change the pill to "Reconnecting...". */
+(function () {
+  var $ = PV.$, $$ = PV.$$;
+  var BATCH = $('#st-body').dataset.batch, ROUND = {{ round_no }}, AREAS = {{ SKILL_AREAS|tojson }};
+  var SHORT = { 'Authentication': 'Auth', 'Code Structure': 'Structure', 'Deployment': 'Deploy' };
+
+  /* ---- QR ---- */
+  function drawQR(box, url) {
+    if (!window.qrcode) { box.textContent = ''; return; }          // CDN blocked: the URL text still works
+    var q = qrcode(0, 'M'); q.addData(url); q.make();
+    box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }
+  var url = $('#join').dataset.url;
+  drawQR($('#join-qr'), url); drawQR($('#qr-full-code'), url);
+  var full = $('#qr-full');
+  function openFull() { full.hidden = false; document.body.style.overflow = 'hidden';
+    if (full.requestFullscreen) full.requestFullscreen().catch(function () {}); $('#qr-close').focus(); }
+  function closeFull() { full.hidden = true; document.body.style.overflow = '';
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); }
+  $('#qr-open').addEventListener('click', openFull);
+  $('#join-copy').addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { PV.toast('Join link copied'); }); });
+  $('#qr-close').addEventListener('click', closeFull);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !full.hidden) closeFull(); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && !full.hidden) closeFull(); });
+
+  /* ---- Helpers to build / patch rows (same markup the server renders) ---- */
+  var tone = { red: 'needs work', amber: 'getting there', green: 'ready' };
+  function bandOf(v) { return v < 50 ? 'red' : v < 70 ? 'amber' : 'green'; }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+  function setCell(cell, v, name, area) {
+    cell.textContent = v === null ? '–' : v;
+    cell.classList.toggle('is-empty', v === null);
+    if (v === null) { cell.removeAttribute('data-heat'); cell.removeAttribute('data-tip'); cell.removeAttribute('tabindex'); cell.style.background = ''; cell.style.color = ''; return; }
+    cell.dataset.heat = v; cell.setAttribute('tabindex', '0');
+    if (area) cell.dataset.tip = '<b>' + esc(name) + '</b><br>' + area + ': ' + v + '% <span class=\'t-muted\'>· ' + tone[bandOf(v)] + '</span>';
+    PV.paintHeat(cell.parentNode);
+  }
+  function heatRow(s) {
+    var tr = document.createElement('tr'); tr.dataset.sid = s.id; tr.dataset.fin = '0';
+    var h = '<th scope="row" class="heat-name"></th>';
+    AREAS.forEach(function (a, i) { h += '<td data-col="' + (i + 1) + '"><div class="cell is-empty">–</div></td>'; });
+    tr.innerHTML = h + '<td data-col="9"><div class="cell cell-overall is-empty">–</div></td>';
+    return tr;
+  }
+  function tableRow(s) {
+    var tr = document.createElement('tr'); tr.dataset.sid = s.id; tr.dataset.name = s.name;
+    var ini = s.name.split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+    tr.innerHTML = '<td data-v=""><div class="flex items-center gap-3 min-w-0"><span class="avatar" aria-hidden="true"></span><span class="font-medium truncate"></span></div></td>' +
+      '<td class="num tnum muted"></td><td class="num tnum muted"></td><td class="num"></td><td class="hide-col"></td><td class="num"><div class="inline-flex gap-1.5"></div></td>';
+    tr.querySelector('.avatar').textContent = ini; tr.querySelector('.truncate').textContent = s.name;
+    tr.children[0].dataset.v = s.name;
+    return tr;
+  }
+  function fillHeat(tr, s) {
+    var th = tr.firstElementChild;
+    th.innerHTML = s.report ? '<a></a>' : ''; if (s.report) { th.firstChild.href = s.report; th.firstChild.textContent = s.name; } else th.textContent = s.name;
+    AREAS.forEach(function (a, i) { setCell(tr.children[i + 1].firstChild, s.pcts[a], s.name, a); });
+    setCell(tr.children[9].firstChild, s.overall, s.name, null);
+  }
+  function pctTxt(v) { return v === null ? '–' : v + '%'; }
+  function fillTable(tr, s) {
+    var c = tr.children, d = (s.r1 !== null && s.r2 !== null) ? s.r2 - s.r1 : null;
+    c[1].textContent = pctTxt(s.r1); c[1].dataset.v = s.r1 === null ? '' : s.r1;
+    c[2].textContent = pctTxt(s.r2); c[2].dataset.v = s.r2 === null ? '' : s.r2;
+    c[3].dataset.v = d === null ? '' : d;
+    c[3].innerHTML = d === null ? '<span class="muted">–</span>' : '<span class="delta-t ' + (d > 0 ? 'is-up' : d < 0 ? 'is-down' : '') + '">' + (d >= 0 ? '+' : '') + d + '%</span>';
+    var b = s.overall === null ? '' : bandOf(s.overall);
+    c[4].innerHTML = b ? '<span class="chip chip-' + b + '">' + (s.overall) + '%</span>' : '';
+    var links = '';
+    [[1, s.r1], [2, s.r2]].forEach(function (p) { if (p[1] !== null && s.report && p[0] === ROUND) links += '<a class="mini-btn" href="' + s.report + '" aria-label="Round ' + p[0] + ' report">R' + p[0] + '</a>'; });
+    // Keep the other round's report link the server rendered; only add/refresh the current round's.
+    var box = c[5].firstChild, old = box.querySelector('a[href]:not([data-live])');
+    var keep = $$('a.mini-btn', box).filter(function (a) { return a.textContent.trim() !== 'R' + ROUND; });
+    box.innerHTML = ''; keep.forEach(function (a) { box.appendChild(a); });
+    if (s.report) { var a = document.createElement('a'); a.className = 'mini-btn'; a.href = s.report; a.textContent = 'R' + ROUND; a.setAttribute('aria-label', s.name + ' Round ' + ROUND + ' report');
+      if (ROUND === 1) box.insertBefore(a, box.firstChild); else box.appendChild(a); }
+  }
+  function flash(tr) { tr.classList.remove('row-new'); void tr.offsetWidth; tr.classList.add('row-new'); setTimeout(function () { tr.classList.remove('row-new'); }, 3200); }
+
+  /* ---- KPI cards + chart + weaknesses ---- */
+  var ic = function (n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"></use></svg>'; };
+  var col = function (v) { return v < 50 ? '#B80F25' : v < 70 ? '#B45309' : '#15803D'; };
+  function spark(vals, colors) { return '<svg class="spark" data-kind="bars" data-spark="' + vals.join(',') + '"' + (colors ? ' data-colors="' + colors.join(',') + '"' : '') + ' aria-hidden="true"></svg>'; }
+  function patchKpis(d) {
+    var k = {}; $$('[data-kpi]').forEach(function (e) { k[e.dataset.kpi] = e; });
+    var n = d.finished_count; $('#kpi-total').textContent = d.total;
+    $('#kpi-bar').style.width = Math.max(2, d.total ? n / d.total * 100 : 0) + '%';
+    $('[data-f]', k.students).textContent = n + ' finished Round ' + ROUND;
+    var cur = d.overall_avg[ROUND], o1 = d.overall_avg['1'], o2 = d.overall_avg['2'], chip = '';
+    if (ROUND === 2 && cur !== null && o1 !== null) { var x = cur - o1; chip = '<span class="chip delta ' + (x >= 0 ? 'chip-green' : 'chip-red') + '">' + (x >= 0 ? '+' : '') + x + '% vs R1</span>'; }
+    else if (ROUND === 1 && o2 !== null) chip = '<span class="chip delta">R2: ' + o2 + '%</span>';
+    k.ready.innerHTML = '<p class="kpi-l">' + ic('target') + 'Batch readiness</p><div class="kpi-row"><p class="kpi-n tnum">' + (cur === null ? '–' : cur + '<span class="kpi-u">%</span>') + '</p>' + chip + '</div>' +
+      '<svg class="spark" data-spark="' + AREAS.map(function (a) { return d.avg[a] === null ? '' : d.avg[a]; }).join(',') + '" aria-hidden="true"></svg><p class="kpi-f">Average of 8 skill areas</p>';
+    var w = d.weaknesses[0];
+    k.weak.innerHTML = '<p class="kpi-l">' + ic('flame') + 'Weakest area</p>' + (w ?
+      '<div class="kpi-row"><p class="kpi-n tnum" style="color:' + col(w.pct) + '">' + w.pct + '<span class="kpi-u">%</span></p></div>' +
+      spark(AREAS.map(function (a) { return d.avg[a] || 0; }), AREAS.map(function (a) { return a === w.area ? (w.pct < 50 ? '#D3172B' : w.pct < 70 ? '#E8930C' : '#16A34A') : '#E4E4E9'; })) + '<p class="kpi-f">' + esc(w.area) + '</p>'
+      : '<p class="kpi-n">–</p><p class="kpi-f">No data yet</p>');
+    var best = null; AREAS.forEach(function (a) { if (d.delta[a] !== null && (best === null || d.delta[a] > d.delta[best])) best = a; });
+    k.gain.innerHTML = '<p class="kpi-l">' + ic('trending-up') + 'Biggest gain</p>' + (best ?
+      '<div class="kpi-row"><p class="kpi-n tnum text-[#4ADE80]">+' + d.delta[best] + '<span class="kpi-u">%</span></p></div>' +
+      spark(AREAS.map(function (a) { return Math.max(d.delta[a] || 0, 0); }), AREAS.map(function (a) { return a === best ? '#4ADE80' : '#3F3F46'; })) + '<p class="kpi-f">' + esc(best) + ' · Round 1 to Round 2</p>'
+      : '<p class="kpi-n">–</p><p class="kpi-f">Run Round 2 after training</p>');
+    PV.sparks(document);
+    $$('.chip.delta-chip', document); // (no-op placeholder keeps selector list stable)
+  }
+  function patchChart(d) {
+    var ch = window.PV_cmp; if (!ch) return;            // no chart yet (no Round 2 data when the page loaded)
+    ch.data.datasets[0].data = d.chart.r1; ch.data.datasets[1].data = d.chart.r2; ch.update();
+  }
+  function patchWeak(d) {
+    var sec = $('[data-live-weak]'); if (!sec) return;
+    var h = '';   // only the cards are patched; the header and the "Generate training plan" form stay
+    d.weaknesses.forEach(function (w, i) {
+      h += '<article class="card action"><div class="flex items-center gap-3"><span class="rank">' + (i + 1) + '</span><p class="font-semibold flex-1 min-w-0 truncate">' + esc(w.area) + '</p>' +
+        '<span class="tnum font-semibold text-lg" style="color:' + col(w.pct) + '">' + w.pct + '%</span></div><div class="bar bar-thin mt-3"><i data-w="' + w.pct + '"></i></div>' +
+        '<div class="action-rec"><span class="action-tag">' + ic('zap') + 'Training</span><p>' + esc(w.rec) + '</p></div></article>';
+    });
+    if (!d.weaknesses.length) h += '<div class="card empty"><p class="small muted">No scores for this round yet.</p></div>';
+    sec.innerHTML = h; PV.paintBars(sec);
+  }
+
+  /* ---- Apply one poll result ---- */
+  var first = true;
+  function apply(d) {
+    var hb = $('#heat-table tbody'), tb = $('#st-body'), nowFin = [];
+    d.students.forEach(function (s, idx) {
+      var hr = hb.querySelector('tr[data-sid="' + s.id + '"]'), tr = tb.querySelector('tr[data-sid="' + s.id + '"]'), isNew = false;
+      if (!hr) { hr = heatRow(s); isNew = true;
+        var ref = $$('tr[data-sid]', hb)[idx]; hb.insertBefore(hr, ref || null); }
+      if (!tr) { tr = tableRow(s); tb.appendChild(tr); isNew = true; }
+      var was = hr.dataset.fin === '1';
+      fillHeat(hr, s); fillTable(tr, s); hr.dataset.fin = s.finished ? '1' : '0';
+      if (s.finished && !was && !first) { nowFin.push(s); flash(hr); flash(tr); }
+      else if (isNew && !first) flash(hr);
+    });
+    // Batch average row
+    var av = $('#heat-avg');
+    AREAS.forEach(function (a, i) { var c = av.children[i + 1].firstChild, v = d.avg[a];
+      c.textContent = v === null ? '–' : v; if (v === null) { c.removeAttribute('data-heat'); c.style.background = ''; } else { c.dataset.heat = v; PV.paintHeat(av.children[i + 1]); } });
+    var oc = av.children[9].firstChild, ov = d.overall_avg[ROUND];
+    oc.textContent = ov === null ? '–' : ov; if (ov !== null) { oc.dataset.heat = ov; PV.paintHeat(av.children[9]); }
+    $('#st-count').textContent = d.total; $('#heat-empty').hidden = $('#st-empty').hidden = d.students.length > 0;
+    patchKpis(d); patchChart(d); patchWeak(d);
+    nowFin.forEach(function (s, i) { setTimeout(function () { PV.toast(s.name + ' just finished: ' + s.overall + '%'); }, i * 400); });
+    first = false;
+  }
+
+  /* ---- Poll loop: every 3s, paused while the tab is hidden ---- */
+  var btn = $('#live-toggle'), pill = $('#live-pill'), pillT = $('#live-pill-t'), timer = null, on = false, busy = false;
+  function pillState(ok) { pill.classList.toggle('is-retry', !ok); pill.querySelector('.pulse').className = 'pulse ' + (ok ? 'is-red' : 'is-amber'); pillT.textContent = ok ? 'LIVE' : 'Reconnecting...'; }
+  function poll() {
+    if (!on || busy || document.hidden) return;
+    busy = true;
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
+    fetch('/api/batch/' + BATCH + '/live?round=' + ROUND, { cache: 'no-store', signal: ctl && ctl.signal })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { if (!on) return; apply(d); pillState(true); })
+      .catch(function () { if (on) pillState(false); })      // keep the last data; just say so quietly
+      .then(function () { clearTimeout(to); busy = false; });
+  }
+  function setLive(v) {
+    on = v; btn.setAttribute('aria-pressed', v); btn.classList.toggle('is-on', v); pill.hidden = !v;
+    try { sessionStorage.setItem('pv-live', v ? '1' : ''); } catch (e) {}
+    clearInterval(timer); if (v) { pillState(true); first = true; poll(); timer = setInterval(poll, 3000); }
+  }
+  btn.addEventListener('click', function () { setLive(!on); });
+  document.addEventListener('visibilitychange', function () { if (on && !document.hidden) poll(); });
+  // Off by default; stays on if you switch Round while presenting (this tab only).
+  try { if (sessionStorage.getItem('pv-live')) setLive(true); } catch (e) {}
+})();
+</script>
+{% endblock %}

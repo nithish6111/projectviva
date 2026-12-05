@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, band_chip %}
+{% block title %}{{ 'Verified' if sess else 'Not found' }} · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/card.css') }}">{% endblock %}
+{% block main_class %}wrap-narrow{% endblock %}
+{% block crumbs %}<span class="cur">Verify a card</span>{% endblock %}
+{% block status %}{% endblock %}
+
+{% block content %}
+{% if sess %}
+{% set b = overall|band %}
+<section class="card card-raised verify">
+  <div class="verify-ok">{{ icon('shield') }}<div><p class="verify-t">Verified by ProjectViva</p><p class="small muted">This readiness card is genuine.</p></div></div>
+  <h1 class="verify-name">{{ sess.student.name }}</h1>
+  <p class="rcard-meta">{{ icon('users') }}<span>{{ sess.student.batch.name }} · Round {{ sess.round_no }}{% if sess.created_at %} · {{ sess.created_at.strftime('%d %b %Y') }}{% endif %}</span></p>
+  <p class="verify-overall">Overall readiness <b class="tnum">{{ overall }}%</b> {{ band_chip(overall) }}</p>
+  <div class="verify-list">
+    {% for a in SKILL_AREAS %}{% set v = pcts[a] %}
+    <div class="rcard-row verify-row">
+      <p class="mark-name">{{ a }}</p>
+      <div class="bar"><i {% if v is not none %}data-w="{{ v }}" data-color="{{ {'green': '#16A34A', 'amber': '#E8930C', 'red': '#D3172B'}[v|band] }}"{% endif %}></i></div>
+      <p class="mark-pct tnum {{ 'muted' if v is none }}">{{ v ~ '%' if v is not none else '–' }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small muted verify-foot">Scores come from a viva on the student's own project. Only scores are shown here, never code or answers.</p>
+</section>
+{% else %}
+<section class="card card-raised verify empty">
+  <div class="empty-ic">{{ icon('alert') }}</div>
+  <h1 class="verify-name">Card not found</h1>
+  <p class="small muted mt-2 max-w-md mx-auto">This verification code does not match any ProjectViva card. Check the link or scan the QR code on the card again.</p>
+  <a href="{{ url_for('index') }}" class="btn btn-secondary mt-6">Go to ProjectViva</a>
+</section>
+{% endif %}
+{% endblock %}

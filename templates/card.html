@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, logo, band_chip %}
+{% block title %}Readiness card · {{ sess.student.name }} · ProjectViva{% endblock %}
+{% block body_class %}app sv{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/card.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('student_report', session_id=sess.id) }}">{{ sess.student.name }} · Report</a>{{ icon('chevron-right') }}<span class="cur">Readiness card</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse"></span>Round {{ sess.round_no }} · complete</span>{% endblock %}
+{% block main_class %}wrap card-wrap{% endblock %}
+
+{% block content %}
+{% set b = overall|band %}
+{% set verdict = {'green': 'Placement ready', 'amber': 'Getting there', 'red': 'Needs work', 'none': 'Not assessed'}[b] %}
+{% set ring_c = {'green': '#16A34A', 'amber': '#E8930C', 'red': '#D3172B', 'none': '#8A8A94'}[b] %}
+
+<div class="card-actions no-print">
+  <a href="{{ url_for('student_report', session_id=sess.id) }}" class="btn btn-secondary">{{ icon('chevron-right', 'ic-back') }}Back to report</a>
+  <a href="{{ url_for('student_extra.practice', session_id=sess.id) }}" class="btn btn-secondary">{{ icon('target') }}Practice weak areas</a>
+  <button type="button" class="btn btn-primary" onclick="window.print()">{{ icon('download') }}Download PDF</button>
+</div>
+<p class="small muted no-print card-hint">In the print dialog choose “Save as PDF”. The card prints on one A4 landscape page.</p>
+
+<!-- The card itself: one A4-landscape-shaped page -->
+<article class="rcard" aria-label="Placement readiness card for {{ sess.student.name }}">
+  <header class="rcard-head">
+    <div class="rcard-brand">{{ logo(30) }}<span>ProjectViva</span></div>
+    <p class="eyebrow eyebrow-red">Placement readiness card</p>
+    <p class="small muted rcard-date">Round {{ sess.round_no }}{% if sess.created_at %} · {{ sess.created_at.strftime('%d %b %Y') }}{% endif %}</p>
+  </header>
+
+  <div class="rcard-body">
+    <section class="rcard-who">
+      <h1 class="rcard-name">{{ sess.student.name }}</h1>
+      <p class="rcard-meta">{{ icon('users') }}<span>{{ sess.student.batch.name }}</span></p>
+      {% if sess.repo_url %}<p class="rcard-meta mono">{{ icon('git-branch') }}<span>{{ sess.repo_url.replace('https://github.com/', '') }}</span></p>{% endif %}
+
+      <div class="sv-ring rcard-ring" data-ring="{{ overall }}" role="img" aria-label="Overall readiness {{ overall }} percent">
+        <svg viewBox="0 0 184 184"><circle class="track" cx="92" cy="92" r="80" fill="none" stroke-width="10"/><circle class="val" cx="92" cy="92" r="80" fill="none" stroke="{{ ring_c }}" stroke-width="10" stroke-linecap="round"/></svg>
+        <div class="sv-ring-l"><div><p class="sv-ring-n"><span data-count="{{ overall }}">{{ overall }}</span><span class="pct">%</span></p><p class="sv-ring-s">Readiness</p></div></div>
+      </div>
+      <span class="sv-verdict tone-{{ b }} rcard-verdict"><i></i>{{ verdict }}</span>
+    </section>
+
+    <section class="rcard-skills">
+      <p class="eyebrow">Skill areas</p>
+      {% for a in SKILL_AREAS %}
+      {% set v = pcts[a] %}
+      <div class="rcard-row">
+        <p class="mark-name">{{ a }}</p>
+        {% if v is not none %}
+        <div class="bar"><i data-w="{{ v }}" data-color="{{ {'green': '#16A34A', 'amber': '#E8930C', 'red': '#D3172B'}[v|band] }}"></i></div>
+        <p class="mark-pct tnum">{{ v }}%</p>
+        <div class="rcard-band">{{ band_chip(v) }}</div>
+        {% else %}
+        <div class="bar"><i></i></div>
+        <p class="mark-pct tnum muted">–</p>
+        <div class="rcard-band"><span class="chip">Not assessed</span></div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <div class="rcard-picks">
+        <div class="pick pick-good"><p class="pick-l">{{ icon('award') }}Top strength</p><p class="pick-v">{{ strength[0] if strength else '–' }}{% if strength %} <span class="tnum">{{ strength[1] }}%</span>{% endif %}</p></div>
+        <div class="pick pick-work"><p class="pick-l">{{ icon('target') }}Area to improve</p><p class="pick-v">{{ improve[0] if improve else '–' }}{% if improve %} <span class="tnum">{{ improve[1] }}%</span>{% endif %}</p></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="rcard-foot">
+    <div class="rcard-verified">
+      <p class="rcard-ver-t">{{ icon('shield') }}Verified by ProjectViva</p>
+      <p class="small muted">Scores come from a viva on the student's own project: can they explain how their code works and why. Scan the code to confirm this card.</p>
+      <p class="small mono rcard-code">/verify/{{ code }}</p>
+    </div>
+    <div class="rcard-qr" id="qr" data-url="{{ verify_url }}" aria-label="QR code that opens the verification page"></div>
+  </footer>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<!-- QR code made in the browser (same library as the trainer's live join code) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function () {
+  var box = document.getElementById('qr');
+  if (!window.qrcode) { box.textContent = 'QR unavailable offline. Use the link beside it.'; return; }
+  var q = qrcode(0, 'M'); q.addData(box.dataset.url); q.make();
+  box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+})();
+</script>
+{% endblock %}

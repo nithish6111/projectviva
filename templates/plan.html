@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{# Training plan page. Expects: batch, round_no, plan{title, areas[]}, source ("ai"), made, agenda[], total, by_area. #}
+{% block title %}Training plan · {{ batch.name }} · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/plan.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('trainer') }}">Home</a>{{ icon('chevron-right') }}<a href="{{ url_for('trainer_batch', batch_id=batch.id, round=round_no) }}">{{ batch.name }}</a>{{ icon('chevron-right') }}<span class="cur">Training plan</span>{% endblock %}
+{% block status %}<span class="status-pill"><span class="pulse"></span>AI-built plan</span>{% endblock %}
+{% block main_class %}wrap plan-wrap{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% set tx_batch = batch %}{% set batch = none %}{% include "_trainer_sidebar.html" %}{% endblock %}
+
+{% block content %}
+{# Print-only letterhead: ProjectViva logo (hidden on screen) #}
+<div class="print-only plan-letterhead"><img src="{{ url_for('static', filename='brand/logo-full.svg') }}" alt="ProjectViva"></div>
+
+<div class="page-head">
+  <div>
+    <p class="eyebrow eyebrow-red">Training plan</p>
+    <h1 class="h1 h1-app mt-2 break-words">{{ plan.title }}</h1>
+    <p class="muted mt-2 small plan-meta">
+      <span>{{ batch.name }}</span><span>Round {{ round_no }} results</span><span>{{ made.strftime('%d %b %Y') }}</span><span class="tnum">{{ total }} min ({{ (total / 60)|round(1) }} h)</span>
+    </p>
+  </div>
+  <div class="head-actions no-print">
+    <a class="btn btn-secondary" href="{{ url_for('trainer_batch', batch_id=batch.id, round=round_no) }}#weak">{{ icon('chevron-right', 'rot-180') }}Back to batch</a>
+    <form method="get" data-loading="Building your plan..." data-sub="Writing topics, a hands-on lab and check questions" data-steps="Reading the weak areas|Choosing what to teach first|Writing hands-on steps|Writing check questions">
+      <input type="hidden" name="round" value="{{ round_no }}"><input type="hidden" name="regenerate" value="1">
+      <button class="btn btn-secondary" type="submit">{{ icon('rotate') }}Regenerate</button>
+    </form>
+    <button type="button" class="btn btn-primary" onclick="window.print()">{{ icon('printer') }}Download PDF</button>
+  </div>
+</div>
+
+{% if not plan.areas %}
+<div class="card empty empty-dash"><div class="empty-ic">{{ icon('book') }}</div><p class="font-semibold">No scores for Round {{ round_no }} yet</p><p class="small muted mt-1 max-w-md mx-auto">The plan is built from the batch's three weakest skill areas, so it needs a few finished vivas first.</p><a class="btn btn-secondary mt-5" href="{{ url_for('trainer_batch', batch_id=batch.id, round=round_no) }}#join">{{ icon('grid') }}Share the join link</a></div>
+{% else %}
+
+<!-- Agenda timeline -->
+<section class="card plan-agenda" aria-labelledby="agenda-h">
+  <div class="card-h"><p class="card-title" id="agenda-h">{{ icon('clipboard') }}Session agenda</p><span class="small muted tnum">{{ total }} minutes</span></div>
+  <ol class="agenda">
+    {% for it in agenda %}
+    <li class="{{ 'is-edge' if not it.area }}">
+      <span class="ag-time mono tnum">{{ '%d:%02d'|format(it.start // 60, it.start % 60) }}</span>
+      <span class="ag-dot" aria-hidden="true"></span>
+      <span class="ag-title">{{ it.title }}</span>
+      <span class="ag-min tnum">{{ it.minutes }} min</span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<!-- One section per weak area -->
+{% for a in plan.areas %}
+{% set w = by_area[a.skill_area] %}
+<section class="card plan-area" aria-labelledby="area-{{ loop.index }}">
+  <header class="plan-area-h">
+    <span class="rank">{{ loop.index }}</span>
+    <h2 class="h2" id="area-{{ loop.index }}">{{ a.skill_area }}</h2>
+    <span class="chip chip-{{ w.pct|band }}"><span class="dot"></span><span class="tnum">{{ w.pct }}% batch average</span></span>
+    <span class="plan-area-n muted small tnum">{{ w.below50 }} of {{ w.total }} students below 50%</span>
+  </header>
+  <div class="plan-area-b">
+    <div class="plan-row"><p class="plan-k">{{ icon('alert') }}Why it is weak</p><p>{{ a.why_weak }}</p></div>
+    <div class="plan-row"><p class="plan-k">{{ icon('target') }}Goal</p><p class="font-medium">{{ a.goal }}</p></div>
+    <div class="plan-row"><p class="plan-k">{{ icon('book') }}Topics to teach</p>
+      <ul class="plan-list">{% for t in a.topics %}<li>{{ t }}</li>{% endfor %}</ul></div>
+    <div class="plan-row plan-lab"><p class="plan-k">{{ icon('zap') }}Hands-on lab<span class="plan-min tnum">{{ a.hands_on.minutes }} min</span></p>
+      <p class="font-semibold">{{ a.hands_on.title }}</p>
+      <ol class="plan-steps">{% for s in a.hands_on.steps %}<li>{{ s }}</li>{% endfor %}</ol></div>
+    <div class="plan-row"><p class="plan-k">{{ icon('message') }}Check questions</p>
+      <ol class="plan-qs">{% for q in a.check_questions %}<li>{{ q }}</li>{% endfor %}</ol></div>
+    <div class="plan-row"><p class="plan-k">{{ icon('file-code') }}Resources</p>
+      <ul class="plan-list">{% for r in a.resources %}<li>{{ r }}</li>{% endfor %}</ul></div>
+  </div>
+</section>
+{% endfor %}
+
+<!-- Close the loop -->
+<section class="card plan-next" aria-labelledby="next-h">
+  <div class="plan-next-b">
+    <span class="plan-next-ic">{{ icon('trending-up') }}</span>
+    <div class="flex-1 min-w-0">
+      <p class="eyebrow eyebrow-red">Close the loop</p>
+      <h2 class="h2 mt-1" id="next-h">Run Round 2 after this session</h2>
+      <p class="muted small mt-1">Students answer fresh viva questions on the same projects. The dashboard then shows Round 1 against Round 2 for {{ plan.areas|map(attribute='skill_area')|join(', ') }}.</p>
+    </div>
+    <a class="btn btn-dark no-print" href="{{ url_for('trainer_batch', batch_id=batch.id, round=2) }}#join">{{ icon('play') }}Open Live and QR<svg class="ic ic-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

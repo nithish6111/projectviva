@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{# Institute view. Expects: sums[], round_no, chart, wt, weakest, best, has_r2, short, total_students. #}
+{% block title %}Institute view · ProjectViva{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/trainer-extra.css') }}">{% endblock %}
+{% block crumbs %}<a href="{{ url_for('trainer') }}">Home</a>{{ icon('chevron-right') }}<span class="cur">Institute view</span>{% endblock %}
+{% block layout_class %}with-sidebar{% endblock %}
+{% block main_class %}wrap wrap-wide tx-wrap{% endblock %}
+{% block sidebar %}{% set ep = request.endpoint %}{% include "_trainer_sidebar.html" %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="h1 h1-app">Institute view</h1>
+    <p class="page-sub"><span class="tnum">{{ sums|length }} {{ 'batch' if sums|length == 1 else 'batches' }}</span><span class="tnum">{{ total_students }} students</span><span class="ps-d">All batches side by side</span></p>
+  </div>
+  <nav class="seg" data-thumb data-round="{{ round_no }}" aria-label="Choose round for the heatmap">
+    <a href="?round=1" data-r="1" class="{{ 'is-on' if round_no == 1 }}">{{ icon('rotate') }}Round 1</a>
+    <a href="?round=2" data-r="2" class="{{ 'is-on' if round_no == 2 }}">{{ icon('trending-up') }}Round 2</a>
+  </nav>
+</div>
+
+{% if sums %}
+<section class="tx-callouts">
+  <div class="card tx-call reveal">
+    <p class="kpi-l">{{ icon('trending-up') }}Most improved batch</p>
+    {% if best %}<p class="tx-call-n">{{ best.batch.name }}</p>
+    <p class="tx-call-d"><span class="chip chip-green delta tnum">{{ '%+d'|format(best.delta) }} pts</span> <span class="small muted tnum">{{ best.r[1].overall }}% → {{ best.r[2].overall }}%</span></p>
+    {% else %}<p class="tx-call-n muted">Needs Round 2</p><p class="small muted mt-2">No batch has both rounds yet.</p>{% endif %}
+  </div>
+  <div class="card tx-call reveal" style="--d:80ms">
+    <p class="kpi-l">{{ icon('flame') }}Institute-wide weakest area <span class="muted font-normal">· Round {{ round_no }}</span></p>
+    {% if weakest %}<p class="tx-call-n">{{ weakest }}</p>
+    <p class="tx-call-d"><span class="chip {{ 'chip-red' if wt[weakest] < 50 else 'chip-amber' if wt[weakest] < 70 else 'chip-green' }} tnum">{{ wt[weakest] }}% average</span> <span class="small muted">across {{ total_students }} students</span></p>
+    {% else %}<p class="tx-call-n muted">No data</p>{% endif %}
+  </div>
+</section>
+
+<section class="card card-raised mt-6 reveal">
+  <div class="card-h"><div><p class="card-title">{{ icon('chart') }}Readiness by batch, Round 1 vs Round 2</p><p class="card-sub">Average of the 8 skill areas</p></div></div>
+  <div class="card-b"><div class="chart-box tx-chart"><div class="chart-skel" aria-hidden="true"><i style="height:46%"></i><i style="height:62%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:64%"></i><i style="height:44%"></i><i style="height:58%"></i></div><canvas id="tx-inst" aria-label="Grouped bar chart of Round 1 and Round 2 readiness for each batch"></canvas></div></div>
+  <script type="application/json" id="tx-chart-data">{{ chart|tojson }}</script>
+</section>
+
+<section class="card mt-6 reveal">
+  <div class="card-h"><div><p class="card-title">{{ icon('grid') }}Batch comparison table</p><p class="card-sub">Open a batch to see its heatmap</p></div></div>
+  <div class="tx-table-wrap">
+    <table class="tx-table">
+      <thead><tr><th scope="col">Batch</th><th scope="col" class="num">Students</th><th scope="col" class="num">Round 1</th><th scope="col" class="num">Round 2</th><th scope="col" class="num">Change</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+      <tbody>
+      {% for s in sums %}
+      <tr>
+        <th scope="row"><a href="{{ url_for('trainer_batch', batch_id=s.batch.id) }}">{{ s.batch.name }}</a></th>
+        <td class="num tnum">{{ s.n }}</td>
+        <td class="num tnum">{{ s.r[1].overall ~ '%' if s.r[1].overall is not none else '–' }}</td>
+        <td class="num tnum">{{ s.r[2].overall ~ '%' if s.r[2].overall is not none else '–' }}</td>
+        <td class="num">{% if s.delta is not none %}<span class="chip delta tnum {{ 'chip-green' if s.delta >= 0 else 'chip-red' }}">{{ '%+d'|format(s.delta) }} pts</span>{% else %}–{% endif %}</td>
+        <td class="num"><a class="btn btn-ghost tx-sm" href="{{ url_for('trainer_batch', batch_id=s.batch.id, round=round_no) }}">Open{{ icon('arrow-right', 'ic-arrow') }}</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card mt-6 reveal">
+  <div class="card-h">
+    <div><p class="card-title">{{ icon('grid') }}Skill comparison heatmap <span class="muted font-normal">· Round {{ round_no }}</span></p><p class="card-sub">Batches (rows) by skill areas (columns). Redder means more training needed.</p></div>
+    <div class="legend" aria-label="Colour scale from 0 to 100 percent"><span>0</span><span class="legend-bar" aria-hidden="true"></span><span>100%</span></div>
+  </div>
+  <div class="heat-wrap">
+    <table class="heat tx-heat">
+      <thead><tr><th class="heat-name" scope="col">Batch</th>{% for a in SKILL_AREAS %}<th scope="col"><span class="hide-md">{{ short.get(a, a) }}</span><span class="show-md">{{ a }}</span></th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr class="heat-avg"><th scope="row" class="heat-name">Institute</th>
+          {% for a in SKILL_AREAS %}<td><div class="cell" {% if wt[a] is not none %}data-heat="{{ wt[a] }}"{% endif %}>{{ wt[a] if wt[a] is not none else '–' }}</div></td>{% endfor %}</tr>
+        {% for s in sums %}{% set av = s.r[round_no].areas %}
+        <tr><th scope="row" class="heat-name" title="{{ s.batch.name }}"><a href="{{ url_for('trainer_batch', batch_id=s.batch.id, round=round_no) }}">{{ s.batch.name }}</a></th>
+          {% for a in SKILL_AREAS %}{% set v = av[a] %}<td><div class="cell {{ 'is-empty' if v is none }}" {% if v is not none %}data-heat="{{ v }}" tabindex="0" title="{{ s.batch.name }} · {{ a }}: {{ v }}%"{% endif %}>{{ v if v is not none else '–' }}</div></td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<div class="card empty empty-dash"><div class="empty-ic">{{ icon('globe') }}</div><p class="font-semibold">Nothing to compare yet</p><p class="small muted mt-1 max-w-md mx-auto">Once your batches have finished vivas, this page compares their readiness by skill area and shows which batch improved most.</p><a class="btn btn-primary mt-5" href="{{ url_for('trainer') }}">{{ icon('plus') }}Create a batch</a></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/trainer-extra.js') }}"></script>{% endblock %}
