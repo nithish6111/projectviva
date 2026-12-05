@@ -42,10 +42,11 @@ def parse_repo_url(url):
     return m.group(1), m.group(2)
 
 
-def _headers():
+def _headers(use_token=True):
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "ProjectViva"}
-    if os.getenv("GITHUB_TOKEN"):  # optional, only raises the rate limit
-        headers["Authorization"] = f"Bearer {os.getenv('GITHUB_TOKEN')}"
+    token = (os.getenv("GITHUB_TOKEN") or "").strip().strip('"').strip("'")
+    if use_token and token:  # optional, only raises the rate limit
+        headers["Authorization"] = f"Bearer {token}"
     return headers
 
 
@@ -78,6 +79,9 @@ def read_overview(url):
     try:
         r = requests.get(f"https://api.github.com/repos/{owner}/{repo}/git/trees/HEAD?recursive=1",
                          headers=_headers(), timeout=TIMEOUT)
+        if r.status_code == 401:  # bad or expired GITHUB_TOKEN: public repos still read without it
+            r = requests.get(f"https://api.github.com/repos/{owner}/{repo}/git/trees/HEAD?recursive=1",
+                             headers=_headers(use_token=False), timeout=TIMEOUT)
         if r.status_code in (403, 429) and r.headers.get("X-RateLimit-Remaining") == "0":
             raise GitHubError("GitHub's hourly limit for this server is used up. Wait a few minutes, or ask your "
                               "trainer to set GITHUB_TOKEN on the server")
