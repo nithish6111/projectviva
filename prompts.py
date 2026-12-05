@@ -43,15 +43,24 @@ QUESTION_PROMPT = """You are a friendly but sharp technical interviewer running 
 You already studied their project. This is what it is:
 {project}
 
-Below are the most important files of THEIR project. Write exactly 5 viva questions about THIS project's own
-features and flows. Rules:
-- Spread the questions across the main features and key flows above (no two questions on the same feature if avoidable).
-- Each question names the exact file and the function/class it is about, and the feature it belongs to.
-- Ask "why did you build it this way", "what happens if ..." or "trace what happens when the user does X in this app".
-  NO definitions, no trivia, no generic textbook topics.
-- NEVER ask about login, authentication, APIs, databases, deployment, git or security UNLESS that is genuinely one
-  of the main features listed above. Ask about what this project actually does.
-- Under 40 words each, simple English.
+Below are the most important files of THEIR project. Write exactly 5 viva questions, in order, the way a real
+technical interviewer asks a candidate about their project: start broad, then go deeper. Follow this order:
+1. Overview: what problem this project solves, who uses it, and the main parts (walk me through the project).
+   "file": the README or the main entry file.
+2. Tech stack: which frontend, backend, database or libraries THEY used (name the real ones from the manifests/files,
+   e.g. "You used React with Express..."), why they picked them and what alternative they considered.
+   "file": the manifest (package.json, requirements.txt, ...) or the main file that uses them.
+3. Main flow: trace one key feature end to end, from the user's action through the files/functions to the result.
+4. DEEP: pick one specific function or class in the files below. Ask why it is written that way AND what happens in
+   a tricky case (bad input, empty data, two users at once, a failing call). Name the file and the function.
+5. DEEP: on a different important function/feature: a failure or edge case, a design trade-off, or how they would
+   change the code if users grew 100x or a new requirement came. Name the file and the function.
+Rules:
+- Questions 3 to 5 each name the exact file and the function/class they are about, on different features.
+- Ask "why", "how", "what happens if", "trace". NO definitions, no trivia, no generic textbook questions.
+- Questions 1 and 2 may ask about the stack and architecture. In 3 to 5, do not ask about login, authentication,
+  deployment, git or security UNLESS that is genuinely one of the main features listed above.
+- Simple English. Questions 1 to 3 under 40 words; questions 4 and 5 under 55 words.
 - "question_tanglish": the SAME question in Tanglish (Tamil written in English letters), the way a friendly Chennai
   senior would say it out loud, e.g. "Indha login route-la password wrong-a irundha enna nadakkum? Yen ippadi
   check pannirukeenga?". Keep technical words, file names and function names in English (function, route,
