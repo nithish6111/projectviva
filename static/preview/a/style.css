@@ -150,13 +150,13 @@ h1 .l { display: block; }
 
 /* ---------- final ---------- */
 .final { position: relative; padding: 180px 24px 160px; text-align: center; overflow: hidden; }
-.final-glow { position: absolute; left: 50%; bottom: -55%; width: 1200px; height: 900px; transform: translateX(-50%);
-  background: radial-gradient(closest-side, rgba(211,23,43,.45), rgba(211,23,43,.12) 55%, transparent); pointer-events: none; }
+.final-glow { position: absolute; inset: 0; pointer-events: none; /* fades out inside the section: no hard edge above the footer */
+  background: radial-gradient(42% 38% at 50% 62%, rgba(211,23,43,.34), rgba(211,23,43,.1) 50%, rgba(211,23,43,0) 100%); }
 .final h2 { position: relative; font-size: clamp(44px, 7.6vw, 112px); line-height: .95; font-weight: 600; letter-spacing: -.055em; }
 .final .sub, .final .ctas { position: relative; }
 
 .foot { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; justify-content: space-between;
-  padding: 36px max(24px, calc((100vw - 1200px) / 2)); border-top: 1px solid var(--line); font-size: 14px; color: var(--fg-2); }
+  padding: 36px max(24px, calc((100vw - 1200px) / 2)); font-size: 14px; color: var(--fg-2); }
 
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
@@ -169,7 +169,7 @@ h1 .l { display: block; }
   .steps, .trust { grid-template-columns: 1fr; }
   .steps .n { margin-bottom: 20px; font-size: 48px; }
   .final { padding: 120px 20px; }
-  .final-glow { width: 700px; height: 600px; bottom: -45%; }
+  .final-glow { background: radial-gradient(70% 40% at 50% 62%, rgba(211,23,43,.3), rgba(211,23,43,0) 100%); }
 }
 @media (max-width: 480px) {
   .nav { padding: 0 16px; } .lnk { display: none; }
