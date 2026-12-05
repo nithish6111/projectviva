@@ -9,7 +9,7 @@ import secrets
 import socket
 import sys
 import time
-from datetime import date, timezone
+from datetime import date, datetime, timezone
 from urllib.parse import urlencode
 
 from dotenv import load_dotenv
@@ -37,6 +37,10 @@ AI_DOWN = "Could not reach the AI right now, please try again"
 # The DB has no "finished at" column, so remember the moment a viva was finished by this process.
 # Older sessions use created_at instead. Resets on server restart.
 FINISHED_AT = {}
+
+# Whole-viva timer: one limit for all questions together, counted from the moment question 1 is first shown.
+VIVA_SECONDS = 600
+VIVA_GRACE = 15   # an answer that arrives up to this many seconds after the limit is still marked
 PLAN_CACHE = {}  # (batch_id, round) -> generated training plan (see trainer_plan)
 
 
@@ -235,7 +239,8 @@ def create_app(db_uri=None, debug=False):
         if not student:
             student = Student(name=name, batch=batch)
         sess = VivaSession(student=student, repo_url=repo, round_no=round_no if round_no in (1, 2) else 1,
-                           source=source, consent=True, project_json=json.dumps(project))   # summary only, no code
+                           source=source, consent=True, project_json=json.dumps(project),   # summary only, no code
+                           time_limit=VIVA_SECONDS)
         for i, q in enumerate(questions):
             sess.questions.append(Question(idx=i, text=q["question"], file=q["file"], skill_area=q["skill_area"],
                                            feature=q.get("feature"), text_tanglish=q.get("question_tanglish")))
@@ -255,16 +260,43 @@ def create_app(db_uri=None, debug=False):
             abort(404)
         return sess
 
+    def seconds_left(sess):
+        """Seconds left on the whole-viva timer (may be negative), or None for an untimed (older) session."""
+        if not sess.time_limit or not sess.started_at:
+            return None
+        return sess.time_limit - (datetime.utcnow() - sess.started_at).total_seconds()
+
+    def finish_session(sess):
+        finalize_session(sess)
+        FINISHED_AT[sess.id] = time.time()               # live dashboard: "just finished"
+        return redirect(url_for("student_report", session_id=sess.id))
+
+    def time_up(sess):
+        """Time ran out: every question not answered yet counts as blank (score 0, no AI call); then finish."""
+        for q in sess.questions[sess.current_index:]:
+            if q.score is None:
+                q.score, q.reason, q.follow_up, q.follow_up_tanglish = 0, "Time ran out before this was answered.", None, None
+            elif q.follow_up and not q.follow_up_answer:
+                q.follow_up_answer = "(no answer, time ran out)"
+        sess.current_index = len(sess.questions)
+        return finish_session(sess)
+
     @app.route("/student/viva/<session_id>")
     def student_viva(session_id):
         sess = get_session(session_id)
         if sess.status == "done" or sess.current_index >= len(sess.questions):
             return redirect(url_for("student_report", session_id=sess.id))
+        if sess.time_limit and not sess.started_at:      # the clock starts when question 1 is first shown
+            sess.started_at = datetime.utcnow()
+            db.session.commit()
+        left = seconds_left(sess)
+        if left is not None and left <= 0:               # refresh / back after the limit: no new time
+            return time_up(sess)
         q = sess.questions[sess.current_index]
         # A follow-up is pending when the question was scored low and not yet answered.
         pending_follow = bool(q.follow_up) and not q.follow_up_answer and q.score is not None
         return render_template("viva.html", sess=sess, q=q, total=len(sess.questions),
-                               pending_follow=pending_follow)
+                               pending_follow=pending_follow, seconds_left=None if left is None else int(left))
 
     @app.route("/student/viva/<session_id>/answer", methods=["POST"])
     def student_answer(session_id):
@@ -273,6 +305,9 @@ def create_app(db_uri=None, debug=False):
             return redirect(url_for("student_report", session_id=sess.id))
         q = sess.questions[sess.current_index]
         text = request.form.get("answer", "").strip()[:2000]
+        left = seconds_left(sess)
+        if left is not None and (left < -VIVA_GRACE or (left <= 0 and not text)):
+            return time_up(sess)                         # too late (or blank at the end): no AI call
         if q.score is not None and q.follow_up and not q.follow_up_answer:
             q.follow_up_answer = text or "(no answer)"      # answering the adaptive follow-up
         elif q.score is None:
@@ -288,16 +323,16 @@ def create_app(db_uri=None, debug=False):
             q.answer, q.score, q.reason, q.follow_up = text, result["score"], result["reason"], result["follow_up"]
             q.model_answer = result.get("model_answer")
             q.follow_up_tanglish = result.get("follow_up_tanglish")
-            if q.follow_up:                                  # stay on this question for the follow-up
+            if q.follow_up and not (left is not None and left <= 0):   # stay on this question for the follow-up
                 db.session.commit()
                 return redirect(url_for("student_viva", session_id=sess.id))
             flash(f"Score {q.score}/5: {q.reason}", "info")
+        if left is not None and left <= 0:               # marked within the grace; the rest are blank
+            return time_up(sess)
         sess.current_index += 1
         db.session.commit()
         if sess.current_index >= len(sess.questions):
-            finalize_session(sess)
-            FINISHED_AT[sess.id] = time.time()               # live dashboard: "just finished"
-            return redirect(url_for("student_report", session_id=sess.id))
+            return finish_session(sess)
         return redirect(url_for("student_viva", session_id=sess.id))
 
     # ---------- student: report ----------

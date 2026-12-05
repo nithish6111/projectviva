@@ -187,6 +187,61 @@ ok("tanglish: report shows the follow-up Tanglish", r.status_code == 200 and b"T
 vq = llm.validate_questions({"questions": [{"question": f"Q{i}?", "file": "a.py", "question_tanglish": t_} for i, t_ in enumerate(["null", "", "Q2?", None, "  Q4 Tanglish  "])]})
 ok("validate_questions: null/empty/same-as-English/missing Tanglish -> None, no failure", [q["question_tanglish"] for q in vq] == [None, None, None, None, "Q4 Tanglish"])
 ok("validate_score: follow_up_tanglish dropped when there is no follow-up", llm.validate_score({"score": 5, "reason": "r", "follow_up": None, "follow_up_tanglish": "x"}, {})["follow_up_tanglish"] is None)
+# ---------- whole-viva timer (VIVA_SECONDS for all questions together, held on the server) ----------
+from datetime import datetime as _dt, timedelta as _td
+def _shift(s_id, secs):
+    """Move the session's start back by secs (as if that much time had passed)."""
+    with app.app_context():
+        s = db.session.get(VivaSession, s_id); s.started_at = s.started_at - _td(seconds=secs); db.session.commit()
+def _left(data):
+    m = re.search(rb'data-left="(-?\d+)"', data); return int(m.group(1)) if m else None
+r = c.post("/student/start", data=dict(form, name="Timer One")); tsid = r.headers["Location"].rstrip("/").split("/")[-1]
+with app.app_context(): ok("timer: new session stores the limit, clock not started before Q1 is seen", db.session.get(VivaSession, tsid).time_limit == appmod.VIVA_SECONDS and db.session.get(VivaSession, tsid).started_at is None)
+r = c.get(f"/student/viva/{tsid}")
+ok("timer: pill shows on the question screen with ~10:00 left", b'id="sv-timer"' in r.data and b" left</span>" in r.data and appmod.VIVA_SECONDS - 2 <= _left(r.data) <= appmod.VIVA_SECONDS and (b"10:00" in r.data or b"09:5" in r.data))
+ok("timer: not red with plenty of time", b'class="sv-timer "' in r.data)
+with app.app_context(): t0 = db.session.get(VivaSession, tsid).started_at
+_shift(tsid, 300); r = c.get(f"/student/viva/{tsid}")
+with app.app_context(): t1 = db.session.get(VivaSession, tsid).started_at
+ok("timer: refresh keeps the remaining time (start not reset)", 297 <= _left(r.data) <= 300 and t1 == t0 - _td(seconds=300), _left(r.data))
+c.post(f"/student/viva/{tsid}/answer", data={"answer": "Because it validates input"}); r = c.get(f"/student/viva/{tsid}")
+ok("timer: counts down on the next question too", b'id="sv-timer"' in r.data and _left(r.data) <= 300)
+_shift(tsid, 250); r = c.get(f"/student/viva/{tsid}")
+ok("timer: under 1 minute -> red (is-low)", b'class="sv-timer is-low"' in r.data and 0 < _left(r.data) < 60, _left(r.data))
+_calls = {"n": 0}
+def _count_llm(p, check=None):
+    _calls["n"] += 1; return fake_llm(p, check)
+llm.call_llm = _count_llm
+_shift(tsid, 120); r = c.get(f"/student/viva/{tsid}")
+ok("timer: expired -> GET goes to the report", r.status_code == 302 and f"/student/report/{tsid}" in r.headers["Location"])
+with app.app_context():
+    s = db.session.get(VivaSession, tsid); qs_t = s.questions
+    ok("timer: expired session finished with the rest scored 0, no AI call", s.status == "done" and qs_t[0].score == 4 and all(q.score == 0 and not q.answer for q in qs_t[1:]) and _calls["n"] == 0)
+    ok("timer: skill scores computed (blanks count as 0)", any(x.pct == 0 for x in s.scores))
+r = c.post(f"/student/viva/{tsid}/answer", data={"answer": "late"}); ok("timer: answer after finish -> report, ignored", "/student/report/" in r.headers["Location"])
+r = anon.get(f"/student/report/{tsid}"); ok("timer: report renders, blanks shown as Not answered", r.status_code == 200 and b"Not answered" in r.data and b"See the right answer" in r.data)
+# grace: an answer that arrives just after 0 is still marked; one well past the grace is not
+r = c.post("/student/start", data=dict(form, name="Timer Two")); tsid2 = r.headers["Location"].rstrip("/").split("/")[-1]
+c.get(f"/student/viva/{tsid2}"); _shift(tsid2, appmod.VIVA_SECONDS + 5); _calls["n"] = 0
+r = c.post(f"/student/viva/{tsid2}/answer", data={"answer": "Because it validates input"})
+with app.app_context():
+    qs_t = db.session.get(VivaSession, tsid2).questions
+    ok("timer: answer within the grace is marked, then the viva finishes", "/student/report/" in r.headers["Location"] and qs_t[0].score == 4 and _calls["n"] == 1 and all(q.score == 0 for q in qs_t[1:]))
+r = c.post("/student/start", data=dict(form, name="Timer Three")); tsid3 = r.headers["Location"].rstrip("/").split("/")[-1]
+c.get(f"/student/viva/{tsid3}"); _shift(tsid3, appmod.VIVA_SECONDS + appmod.VIVA_GRACE + 10); _calls["n"] = 0
+r = c.post(f"/student/viva/{tsid3}/answer", data={"answer": "Because it validates input"})
+with app.app_context(): ok("timer: answer after the grace -> not marked (0), no AI call", all(q.score == 0 for q in db.session.get(VivaSession, tsid3).questions) and _calls["n"] == 0)
+r = c.post("/student/start", data=dict(form, name="Timer Four")); tsid4 = r.headers["Location"].rstrip("/").split("/")[-1]
+c.get(f"/student/viva/{tsid4}"); _shift(tsid4, appmod.VIVA_SECONDS + 1); _calls["n"] = 0
+r = c.post(f"/student/viva/{tsid4}/answer", data={"answer": ""})
+with app.app_context(): ok("timer: blank auto-submit at 0 -> score 0, no AI call", all(q.score == 0 for q in db.session.get(VivaSession, tsid4).questions) and _calls["n"] == 0)
+llm.call_llm = fake_llm
+with app.app_context():
+    s = db.session.get(VivaSession, sid2); s.status, s.current_index, s.time_limit, s.started_at = "in_progress", 0, None, None; db.session.commit()
+r = c.get(f"/student/viva/{sid2}")
+with app.app_context(): ok("timer: older session without a limit -> not timed, no pill", r.status_code == 200 and b'id="sv-timer"' not in r.data and db.session.get(VivaSession, sid2).started_at is None)
+with app.app_context():
+    s = db.session.get(VivaSession, sid2); s.status, s.current_index = "done", len(s.questions); db.session.commit()
 for p in [f"/student/report/{sid}", f"/student/card/{sid}", f"/student/progress/{stid}", f"/verify/{code}", f"/student/trace/{sid}", f"/student/practice/{sid}"]:
     r = anon.get(p); ok(f"student (logged out) GET {p.split('/')[1]}/{p.split('/')[2]} -> 200", r.status_code == 200, r.status_code)
     ok(f"  no trainer links on {p.split('/')[2]}", b"/trainer/batch" not in r.data and b'href="/trainer"' not in r.data)

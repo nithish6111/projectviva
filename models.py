@@ -57,6 +57,9 @@ class VivaSession(db.Model):
     # What the AI understood the project to be (step 1, JSON): name, one_line_summary, project_type, tech_stack,
     # main_features, key_flows, files_to_read (paths only). Never any code. Empty for older sessions.
     project_json = db.Column(db.Text)
+    # Whole-viva time limit (app.VIVA_SECONDS), set when the session is made; NULL = older session, not timed.
+    time_limit = db.Column(db.Integer)
+    started_at = db.Column(db.DateTime)   # UTC moment the student first saw question 1; NULL until then
     questions = db.relationship("Question", backref="session", order_by="Question.idx",
                                 cascade="all, delete-orphan")
     scores = db.relationship("SkillScore", backref="session", cascade="all, delete-orphan")
@@ -110,7 +113,8 @@ class SkillScore(db.Model):
 # table, so ensure_columns() adds any missing one with ALTER TABLE (existing rows keep their data, new column = NULL).
 NEW_COLUMNS = [("viva_session", "project_json", "TEXT"), ("question", "feature", "VARCHAR(80)"),
                ("question", "model_answer", "TEXT"), ("question", "text_tanglish", "TEXT"),
-               ("question", "follow_up_tanglish", "TEXT")]
+               ("question", "follow_up_tanglish", "TEXT"), ("viva_session", "time_limit", "INTEGER"),
+               ("viva_session", "started_at", "DATETIME")]
 
 
 def ensure_columns():

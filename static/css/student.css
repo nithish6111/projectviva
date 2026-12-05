@@ -423,3 +423,12 @@ body.sv .reveal { transition: opacity 240ms var(--ease), transform 240ms var(--e
 }
 .sv-pq-fq { margin-top: 4px; font-size: .9375rem; font-weight: 500; line-height: 1.625; overflow-wrap: anywhere; }
 .sv-pq-f .sv-bi { margin-top: 8px; }
+
+/* ---- Whole-viva timer pill (viva.html): flat, neutral; brand red under 1 minute ---- */
+.sv-timer { display: inline-flex; align-items: center; gap: 6px; flex: none; margin: 0; padding: 4px 10px; border-radius: 999px;
+  font-size: .8125rem; color: var(--fg-2); background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+.sv-timer .ic { width: 14px; height: 14px; }
+.sv-timer b { color: var(--ink); font-weight: 600; }
+.sv-timer.is-low { color: var(--red-700); background: var(--red-50); border-color: var(--red-100); }
+.sv-timer.is-low b, .sv-timer.is-low .ic { color: #D3172B; }
+@media (max-width: 479px) { .sv-timer { order: 1; } }

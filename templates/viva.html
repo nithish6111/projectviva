@@ -31,9 +31,15 @@
 {% set n = sess.current_index + 1 %}
 {% set just_scored = get_flashed_messages(category_filter=['info']) %}
 
-<!-- Progress stepper: where you are, with the mark for each finished question. No timer. -->
+<!-- Progress stepper: where you are, with the mark for each finished question, and the whole-viva timer. -->
 <nav class="sv-track" aria-label="Viva progress">
   <p class="sv-track-l"><b class="tnum">Question {{ n }}</b> of {{ total }}{% if pending_follow %} · follow-up{% endif %}</p>
+  {% if seconds_left is not none %}
+  {# Time for the whole viva (all questions together). The server holds the clock; this only shows it. #}
+  <p class="sv-timer {{ 'is-low' if seconds_left < 60 }}" id="sv-timer" data-left="{{ seconds_left }}" role="timer" aria-label="Time left for the whole viva">
+    {{ icon('clock') }}<span><b class="tnum" id="sv-timer-v">{{ '%02d:%02d' % (seconds_left // 60, seconds_left % 60) }}</b> left</span>
+  </p>
+  {% endif %}
   <ol class="sv-stepper" style="--n: {{ total }}">
     {% for qq in sess.questions %}
     {% set done = loop.index0 < sess.current_index %}
@@ -124,6 +130,23 @@
   ta.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); var f = document.getElementById('ans-form'); if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
   });
+})();
+/* Whole-viva countdown from the server's seconds left. At 0 it sends whatever is typed (blank is fine). */
+(function () {
+  var el = document.getElementById('sv-timer');
+  if (!el) return;
+  var v = document.getElementById('sv-timer-v'), f = document.getElementById('ans-form'), ta = document.getElementById('answer');
+  var end = Date.now() + parseInt(el.getAttribute('data-left'), 10) * 1000, sent = false, t;
+  function tick() {
+    var s = Math.max(0, Math.round((end - Date.now()) / 1000));
+    v.textContent = (s / 60 | 0).toString().padStart(2, '0') + ':' + (s % 60).toString().padStart(2, '0');
+    el.classList.toggle('is-low', s < 60);
+    if (s === 0 && !sent) {
+      sent = true; clearInterval(t); ta.required = false;
+      if (f.requestSubmit) f.requestSubmit(); else f.submit();
+    }
+  }
+  tick(); t = setInterval(tick, 1000);
 })();
 </script>
 {% endblock %}
