@@ -238,7 +238,7 @@ def create_app(db_uri=None, debug=False):
                            source=source, consent=True, project_json=json.dumps(project))   # summary only, no code
         for i, q in enumerate(questions):
             sess.questions.append(Question(idx=i, text=q["question"], file=q["file"], skill_area=q["skill_area"],
-                                           feature=q.get("feature")))
+                                           feature=q.get("feature"), text_tanglish=q.get("question_tanglish")))
         # Trainer must-ask (trainer_extra): one trainer-written question goes LAST; none saved -> nothing changes.
         extra = trainer_extra.must_ask_for(batch)
         if extra:
@@ -286,6 +286,8 @@ def create_app(db_uri=None, debug=False):
                                 retry_fields={"answer": text},
                                 back_url=url_for("student_viva", session_id=sess.id), back_label="Back to the question")
             q.answer, q.score, q.reason, q.follow_up = text, result["score"], result["reason"], result["follow_up"]
+            q.model_answer = result.get("model_answer")
+            q.follow_up_tanglish = result.get("follow_up_tanglish")
             if q.follow_up:                                  # stay on this question for the follow-up
                 db.session.commit()
                 return redirect(url_for("student_viva", session_id=sess.id))

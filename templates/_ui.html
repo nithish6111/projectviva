@@ -22,6 +22,19 @@
 {% endif %}
 {%- endmacro %}
 
+{# A viva question (or follow-up) in English and Tanglish side by side: two columns on desktop, stacked on phones.
+   ta = Question.text_tanglish / follow_up_tanglish; None (old rows, trainer questions, AI left it out) -> English only.
+   tag = element for the English text (h1 on the live question); type = typewriter speed (data-type) or none. #}
+{% macro bilingual(en, ta, cls='', tag='p', type=none) -%}
+{% set t = (' data-type="' ~ type ~ '"')|safe if type else '' %}
+{% if ta %}
+<div class="sv-bi">
+  <div class="sv-bi-col" lang="en"><p class="sv-bi-l">English</p><{{ tag }} class="{{ cls }}"{{ t }}>{{ en }}</{{ tag }}></div>
+  <div class="sv-bi-col sv-bi-ta" lang="ta-Latn"><p class="sv-bi-l">Tanglish</p><p class="{{ cls }}"{{ t }}>{{ ta }}</p></div>
+</div>
+{% else %}<{{ tag }} class="{{ cls }}"{{ t }}>{{ en }}</{{ tag }}>{% endif %}
+{%- endmacro %}
+
 {# Brand mark (static/brand/logo-mark.svg): a code bracket "<" whose lower arm closes as a tick. Top bar, landing nav, footer. #}
 {% macro logo(size=28) -%}
 <span class="logo-mark" style="width:{{ size }}px;height:{{ size }}px" aria-hidden="true">

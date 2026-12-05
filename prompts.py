@@ -52,6 +52,13 @@ features and flows. Rules:
 - NEVER ask about login, authentication, APIs, databases, deployment, git or security UNLESS that is genuinely one
   of the main features listed above. Ask about what this project actually does.
 - Under 40 words each, simple English.
+- "question_tanglish": the SAME question in Tanglish (Tamil written in English letters), the way a friendly Chennai
+  senior would say it out loud, e.g. "Indha login route-la password wrong-a irundha enna nadakkum? Yen ippadi
+  check pannirukeenga?". Keep technical words, file names and function names in English (function, route,
+  database, class, API, loop, request). Natural spoken Tamil, not word-by-word translation, no Tamil script.
+  Phrase guide: "Trace what happens when X" -> "X pannumbodhu enna enna nadakkudhu nu step by step sollunga";
+  "What happens if X" -> "X-na enna aagum?"; "Why did you ..." -> "Yen ... pannineenga?"; "How does X ..." -> "X eppadi ...?".
+  Use "enna" for what and "eppadi" for how; never "evlavu" (that means how much).
 - "feature": the short name of the main feature or flow the question is about (from the list above, 2 to 5 words).
 - "skill_area": AFTER writing the question, tag it with the closest ONE of: {areas}. This tag never decides the question.
   Pick the area that really fits each question (data/models/queries -> Databases, screens/UI/rendering -> Frontend,
@@ -60,7 +67,7 @@ features and flows. Rules:
   Do not tag every question the same unless they truly are.
 
 Return ONLY strict JSON, no markdown, in this shape:
-[{{"id": 1, "question": "...", "file": "path/in/repo.py", "feature": "...", "skill_area": "<closest area from the list>"}}]
+[{{"id": 1, "question": "...", "question_tanglish": "...", "file": "path/in/repo.py", "feature": "...", "skill_area": "<closest area from the list>"}}]
 
 Repository: {repo}
 
@@ -82,8 +89,18 @@ shows they understand WHY). Give a one-line reason. If the score is 3 or below, 
 short adaptive follow-up question that probes the gap. The follow-up must stay about this
 project's own feature and file named above (not a general topic); otherwise follow_up is null.
 
+Also write model_answer: the correct answer to the question, in 2 to 4 short sentences of plain English,
+as a good student would say it about THIS project. Ground it in the project summary, the key flows and
+the file named above, and explain the code flow (what calls what, and why). Do not invent function or
+variable names you cannot see above; describe the step instead. Do not mention the student or grade them here.
+
+When there is a follow_up, also write follow_up_tanglish: the same follow-up in Tanglish (Tamil written in
+English letters, natural spoken style, no Tamil script), keeping technical words, file and function names in
+English (function, route, database, class, API). Use "enna" for what, "eppadi" for how, "yen" for why,
+"X-na enna aagum?" for "what happens if X". When follow_up is null, follow_up_tanglish is null.
+
 Return ONLY strict JSON, no markdown:
-{{"score": 3, "reason": "one line", "follow_up": "question or null"}}
+{{"score": 3, "reason": "one line", "follow_up": "question or null", "follow_up_tanglish": "same follow-up in Tanglish or null", "model_answer": "2-4 sentences"}}
 """
 
 

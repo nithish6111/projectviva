@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, project_card %}
+{% from "_ui.html" import icon, project_card, bilingual %}
 {% block title %}Readiness report · {{ sess.student.name }} · ProjectViva{% endblock %}
 {% block body_class %}app sv{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">{% endblock %}
@@ -155,13 +155,19 @@
   <article class="sv-panel sv-pq reveal" style="--d:{{ loop.index0 * 40 }}ms">
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2"><span class="qnum">Q{{ loop.index }}</span><span class="chip chip-file">{{ icon('file-code') }}<span>{{ q.file }}</span></span>{% if q.feature %}<span class="chip chip-feature">{{ icon('target') }}<span>{{ q.feature }}</span></span>{% else %}<span class="chip"><span>{{ q.skill_area }}</span></span>{% endif %}</div>
-      <p class="sv-pq-t">{{ q.text }}</p>
+      {{ bilingual(q.text, q.text_tanglish, 'sv-pq-t') }}
       <p class="sv-pq-a {{ 'is-empty' if not q.answer }}">{{ q.answer or 'Not answered' }}</p>
+      {% if q.model_answer %}
+      <details class="sv-model">
+        <summary><span class="sv-model-show">See the right answer</span><span class="sv-model-hide">Hide the right answer</span>{{ icon('chevron-right') }}</summary>
+        <p class="sv-model-a">{{ q.model_answer }}</p>
+      </details>
+      {% endif %}
       {% if q.reason %}<p class="sv-pq-r">{{ icon('message') }}<span>{{ q.reason }}</span></p>{% endif %}
       {% if q.follow_up %}
       <div class="sv-pq-f">
         <p class="sv-follow-h">{{ icon('corner') }}<span>Follow-up</span></p>
-        <p class="font-medium mt-1 text-[.9375rem] leading-relaxed">{{ q.follow_up }}</p>
+        {{ bilingual(q.follow_up, q.follow_up_tanglish, 'sv-pq-fq') }}
         <p class="sv-pq-a {{ 'is-empty' if not q.follow_up_answer }}">{{ q.follow_up_answer or 'Not answered' }}</p>
       </div>
       {% endif %}

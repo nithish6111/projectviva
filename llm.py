@@ -168,8 +168,18 @@ def validate_understanding(data, tree):
     return out
 
 
+def _tanglish(v, english, limit=500):
+    """Optional Tanglish copy of an English text. Missing, empty, 'null', or just the English again -> None.
+    Never raises: a missing Tanglish only means the page shows English alone."""
+    if not isinstance(v, str) or v.strip().lower() in ("", "null", "none"):
+        return None
+    t = _short(v, limit)
+    return t if t and t.lower() != " ".join(str(english or "").split()).lower() else None
+
+
 def validate_questions(data):
-    """Must be 5 items with question/file. 'feature' is the label the student sees. 'skill_area' is only a
+    """Must be 5 items with question/file. 'feature' is the label the student sees. 'question_tanglish' is optional
+    (None when missing; never fails the call). 'skill_area' is only a
     hidden tag for the trainer heatmap: an unknown value becomes 'Code Structure' instead of failing."""
     if isinstance(data, dict):
         data = data.get("questions")
@@ -183,12 +193,14 @@ def validate_questions(data):
         if not (q and f):
             raise ValueError(f"question {i + 1} is missing its text or file")
         out.append({"id": i + 1, "question": q, "file": f, "skill_area": area,
-                    "feature": _short(item.get("feature"), 60) or None})
+                    "feature": _short(item.get("feature"), 60) or None,
+                    "question_tanglish": _tanglish(item.get("question_tanglish"), q)})
     return out
 
 
 def validate_score(data, q):
-    """score 0-5 int, reason str, follow_up only when score <= 3."""
+    """score 0-5 int, reason str, follow_up only when score <= 3, model_answer and follow_up_tanglish str or None
+    (neither ever fails the score)."""
     score = int(data["score"])
     if not 0 <= score <= 5:
         raise ValueError("score out of range")
@@ -196,8 +208,11 @@ def validate_score(data, q):
     follow = follow.strip() if isinstance(follow, str) and follow.strip().lower() not in ("", "null", "none") else None
     if score > 3:
         follow = None                     # follow-ups only for weak answers (score 3 or less)
+    model = data.get("model_answer")
+    model = _short(model, 900) if isinstance(model, str) and model.strip().lower() not in ("", "null", "none") else None
     return {"score": score, "reason": str(data.get("reason", "")).strip() or "Scored by AI.",
-            "follow_up": follow}
+            "follow_up": follow, "model_answer": model,
+            "follow_up_tanglish": _tanglish(data.get("follow_up_tanglish"), follow) if follow else None}
 
 
 def _ask(prompt, validate, what):
@@ -222,7 +237,7 @@ def generate_questions(repo_url, files, project=None):
 
 
 def score_answer(q, answer, project=None):
-    """-> {'score', 'reason', 'follow_up'}. q has question/file/skill_area (+ feature). The project summary keeps
+    """-> {'score', 'reason', 'follow_up', 'model_answer'}. q has question/file/skill_area (+ feature). The project summary keeps
     the follow-up about this project. Raises AIError."""
     return _ask(prompts.build_score_prompt(q, answer, project), lambda d: validate_score(d, q), "scoring")
 

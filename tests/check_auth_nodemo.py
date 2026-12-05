@@ -120,16 +120,32 @@ def _fake_text(prompt):
                            "tech_stack": ["Python"], "main_features": ["prints a number", "starts up"],
                            "key_flows": ["run app.py -> print"], "files_to_read": ["app.py", "missing.py"]})
     if "Return ONLY strict JSON" in prompt and "5 viva questions" in prompt:
-        return json.dumps({"questions": [{"question": f"Why does {a} work this way?", "file": "app.py", "skill_area": a} for a in areas]})
+        # Tanglish for the first 4 questions; the 5th leaves it out (must fall back to English only).
+        return json.dumps({"questions": [dict({"question": f"Why does {a} work this way?", "file": "app.py", "skill_area": a},
+                                              **({"question_tanglish": f"TANGLISH-Q{i + 1}: {a} yen ippadi work aagudhu?"} if i < 4 else {}))
+                                         for i, a in enumerate(areas)]})
     if "steps" in prompt and "blank" in prompt:
         return json.dumps({"title": "Flow", "steps": [{"file": "app.py", "function": f"f{i}", "what": "does", "why_next": "then"} for i in range(5)], "blank": {"step": 2, "options": ["f2", "x", "y"]}})
     if "hint" in prompt:
         return json.dumps({"questions": [{"question": "Q?", "file": "app.py", "hint": "H"} for _ in range(3)]})
-    return json.dumps({"score": 4, "reason": "Good", "follow_up": None})
+    if FOLLOW["mode"]:   # a weak answer: score 2 + a follow-up (with or without its Tanglish copy)
+        d = {"score": 2, "reason": "Partly", "follow_up": "FU-EN: What happens if the input is empty?", "model_answer": "MODEL-ANS: x."}
+        if FOLLOW["mode"] == "tanglish":
+            d["follow_up_tanglish"] = "TANGLISH-FU: Input empty-a irundha enna aagum?"
+        return json.dumps(d)
+    return json.dumps({"score": 4, "reason": "Good", "follow_up": None, "follow_up_tanglish": "TANGLISH-IGNORED",
+                       "model_answer": "MODEL-ANS: app.py reads the input, checks it, then saves it."})
+FOLLOW = {"mode": None}
 llm.call_llm = fake_llm
 r = c.post("/student/start", data=form); ok("AI ok: start -> 302 to viva", r.status_code == 302 and "/student/viva/" in r.headers["Location"], r.status_code)
 sid = r.headers["Location"].rstrip("/").split("/")[-1]
-ok("viva page 200", c.get(f"/student/viva/{sid}").status_code == 200)
+r = c.get(f"/student/viva/{sid}"); ok("viva page 200", r.status_code == 200)
+ok("tanglish: question page shows English and Tanglish side by side", b'class="sv-bi"' in r.data and b"Why does Authentication work this way?" in r.data
+   and b"TANGLISH-Q1: Authentication yen ippadi" in r.data and b'>English</p>' in r.data and b'>Tanglish</p>' in r.data)
+with app.app_context():
+    qs = db.session.get(VivaSession, sid).questions
+    ok("tanglish: saved on the Question row from the same questions call", [q.text_tanglish and q.text_tanglish.split(":")[0] for q in qs[:4]] == [f"TANGLISH-Q{i}" for i in range(1, 5)])
+    ok("tanglish: missing for Q5 -> None (English only)", qs[4].text_tanglish is None)
 llm.call_llm = lambda p, check=None: (_ for _ in ()).throw(TimeoutError("slow"))
 r = c.post(f"/student/viva/{sid}/answer", data={"answer": "Because hashing protects passwords"})
 ok("AI timeout on scoring -> 503, answer kept for Retry", r.status_code == 503 and b"Because hashing protects passwords" in r.data)
@@ -140,6 +156,37 @@ for i in range(6):
 ok("viva finishes -> report", "/student/report/" in r.headers.get("Location", ""), r.headers.get("Location"))
 with app.app_context():
     s = db.session.get(VivaSession, sid); stid = s.student_id; code = appmod.hmac.new(app.config["SECRET_KEY"].encode(), sid.encode(), appmod.hashlib.sha256).hexdigest()[:12]
+with app.app_context():
+    qs = db.session.get(VivaSession, sid).questions
+    ok("model answer saved on every scored question", all(q.model_answer and q.model_answer.startswith("MODEL-ANS") for q in qs if q.score is not None) and any(q.score is not None for q in qs))
+r = anon.get(f"/student/report/{sid}")
+ok("report shows model answer in a collapsed <details>", b"See the right answer" in r.data and b"MODEL-ANS" in r.data and b'<details class="sv-model">' in r.data and b"<details class=\"sv-model\" open" not in r.data)
+with app.app_context():
+    q0 = db.session.get(VivaSession, sid).questions[0]; q0.model_answer = None; db.session.commit()
+r = anon.get(f"/student/report/{sid}")
+ok("old answer with no model answer: control hidden", r.data.count(b'<details class="sv-model">') == len(qs) - 1)
+ok("validate_score: missing model_answer -> None, score kept", llm.validate_score({"score": 2, "reason": "r", "follow_up": "x?"}, {})["model_answer"] is None)
+r = anon.get(f"/student/report/{sid}")
+ok("tanglish: report shows Tanglish next to English for Q1-Q4", all(f"TANGLISH-Q{i}".encode() in r.data for i in range(1, 5)) and r.data.count(b'class="sv-bi"') == 4)
+ok("tanglish: report Q5 (no Tanglish) shows English only", b"Why does Code Structure work this way?" in r.data and b"TANGLISH-Q5" not in r.data)
+with app.app_context(): ok("tanglish: no follow-up -> follow_up_tanglish ignored", all(q.follow_up_tanglish is None for q in db.session.get(VivaSession, sid).questions))
+# follow-up with Tanglish (Q1), then a follow-up whose Tanglish is missing (Q2)
+FOLLOW["mode"] = "tanglish"
+r = c.post("/student/start", data=dict(form, name="Ravi")); sid2 = r.headers["Location"].rstrip("/").split("/")[-1]
+r = c.post(f"/student/viva/{sid2}/answer", data={"answer": "not sure"}); r = c.get(f"/student/viva/{sid2}")
+ok("tanglish: follow-up shown in English and Tanglish", b"FU-EN: What happens if the input is empty?" in r.data and b"TANGLISH-FU: Input empty-a" in r.data and r.data.count(b'class="sv-bi"') == 2)
+with app.app_context(): ok("tanglish: follow-up Tanglish saved from the scoring call", db.session.get(VivaSession, sid2).questions[0].follow_up_tanglish.startswith("TANGLISH-FU"))
+c.post(f"/student/viva/{sid2}/answer", data={"answer": "it fails"})
+FOLLOW["mode"] = "english"
+c.post(f"/student/viva/{sid2}/answer", data={"answer": "not sure"}); r = c.get(f"/student/viva/{sid2}")
+ok("tanglish: follow-up without Tanglish -> English only, call not failed", r.status_code == 200 and b"FU-EN:" in r.data and b"TANGLISH-FU" not in r.data and r.data.count(b'class="sv-bi"') == 1)
+FOLLOW["mode"] = None
+for i in range(6): c.post(f"/student/viva/{sid2}/answer", data={"answer": "Because it validates input"})
+r = anon.get(f"/student/report/{sid2}")
+ok("tanglish: report shows the follow-up Tanglish", r.status_code == 200 and b"TANGLISH-FU: Input empty-a" in r.data and b"FU-EN:" in r.data)
+vq = llm.validate_questions({"questions": [{"question": f"Q{i}?", "file": "a.py", "question_tanglish": t_} for i, t_ in enumerate(["null", "", "Q2?", None, "  Q4 Tanglish  "])]})
+ok("validate_questions: null/empty/same-as-English/missing Tanglish -> None, no failure", [q["question_tanglish"] for q in vq] == [None, None, None, None, "Q4 Tanglish"])
+ok("validate_score: follow_up_tanglish dropped when there is no follow-up", llm.validate_score({"score": 5, "reason": "r", "follow_up": None, "follow_up_tanglish": "x"}, {})["follow_up_tanglish"] is None)
 for p in [f"/student/report/{sid}", f"/student/card/{sid}", f"/student/progress/{stid}", f"/verify/{code}", f"/student/trace/{sid}", f"/student/practice/{sid}"]:
     r = anon.get(p); ok(f"student (logged out) GET {p.split('/')[1]}/{p.split('/')[2]} -> 200", r.status_code == 200, r.status_code)
     ok(f"  no trainer links on {p.split('/')[2]}", b"/trainer/batch" not in r.data and b'href="/trainer"' not in r.data)

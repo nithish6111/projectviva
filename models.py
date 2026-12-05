@@ -93,6 +93,9 @@ class Question(db.Model):
     reason = db.Column(db.Text)
     follow_up = db.Column(db.Text)           # only when score <= 3
     follow_up_answer = db.Column(db.Text)
+    model_answer = db.Column(db.Text)        # correct answer written in the same AI call that scores; None for old rows
+    text_tanglish = db.Column(db.Text)       # the question in Tanglish, same AI call as the questions; None = English only
+    follow_up_tanglish = db.Column(db.Text)  # the follow-up in Tanglish, same AI call as the score; None = English only
 
 
 class SkillScore(db.Model):
@@ -105,7 +108,9 @@ class SkillScore(db.Model):
 
 # Columns added after the first release. db.create_all() makes new TABLES but never adds a column to an existing
 # table, so ensure_columns() adds any missing one with ALTER TABLE (existing rows keep their data, new column = NULL).
-NEW_COLUMNS = [("viva_session", "project_json", "TEXT"), ("question", "feature", "VARCHAR(80)")]
+NEW_COLUMNS = [("viva_session", "project_json", "TEXT"), ("question", "feature", "VARCHAR(80)"),
+               ("question", "model_answer", "TEXT"), ("question", "text_tanglish", "TEXT"),
+               ("question", "follow_up_tanglish", "TEXT")]
 
 
 def ensure_columns():
