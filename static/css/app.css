@@ -1,6 +1,6 @@
 /* ProjectViva product UI (student + trainer pages).
    Light, precise product surfaces: 8px grid, 1px hairlines, layered soft shadows,
-   one red accent (event theme). Landing page styles live in landing.css. */
+   one red accent (event theme). */
 
 :root {
   --bg: #F7F7F8; --surface: #FFFFFF; --surface-2: #FBFBFC; --sunken: #F1F1F4;
