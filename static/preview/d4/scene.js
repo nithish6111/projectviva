@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeHero } from './hero.js?v=26';
 import { drawIcon } from './icons.js?v=24';
 import { makeMotion } from './motion.js?v=22';
-import { drawCard, drawChip, CHIPS } from './cards.js?v=24';
+import { drawCard, drawChip, CHIPS } from './cards.js?v=25';
 
 const S = window.PVD || { sec: 'top', idx: 0, local: 0 };
 const isStatic = document.documentElement.classList.contains('static');

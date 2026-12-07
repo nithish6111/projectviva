@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script>(function(d){d.className='js';if(/[?&]shot\b/.test(location.search)||matchMedia('(prefers-reduced-motion: reduce)').matches)d.className+=' static';})(document.documentElement)</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -29,12 +29,13 @@
     <svg viewBox="23 25 210 210" width="22" height="22" aria-hidden="true"><path fill="#D3172B" d="M83.20 65.10 L33.20 115.10 L103.00 184.90 L222.80 65.10 L183.20 65.10 L103.00 145.30 L72.80 115.10 L122.80 65.10 Z"/></svg>
     <span>ProjectViva</span>
   </a>
-  <nav class="nav-links" aria-label="Sections">
+  <nav class="nav-links" id="navLinks" aria-label="Sections">
     <a href="#viva" data-sec="viva">Viva</a><a href="#trainers" data-sec="trainers">Trainers</a><a href="#steps" data-sec="steps">Steps</a><a href="#ways" data-sec="ways">Start</a>
   </nav>
   <div class="nav-cta">
     <a class="lnk" href="/trainer/login">Trainer login</a>
     <a class="pill" href="/student/start">Start viva</a>
+    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><i></i><i></i></button>
   </div>
 </header>
 
@@ -133,7 +134,6 @@
       <article class="st"><p class="when">Up to ten minutes</p><h3>Face the viva</h3><p>Five questions on your own code, with a follow-up when an answer is thin.</p></article>
       <article class="st"><p class="when">Right after</p><h3>See readiness</h3><p>A score per skill area, and the right answer for every question.</p></article>
     </div>
-    <ol class="nums" aria-hidden="true"><li><b>1</b><span>Paste</span></li><li><b>2</b><span>Viva</span></li><li><b>3</b><span>Readiness</span></li></ol>
   </div>
 </section>
 
@@ -183,7 +183,7 @@
   </div>
 </footer>
 
-<script defer src="app.js?v=22"></script>
-<script type="module" src="scene.js?v=28"></script>
+<script defer src="app.js?v=23"></script>
+<script type="module" src="scene.js?v=29"></script>
 </body>
 </html>

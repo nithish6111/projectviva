@@ -96,3 +96,12 @@
   window.addEventListener('resize', onScroll);
   update();
 })();
+/* phone menu */
+(function () {
+  const nav = document.getElementById('nav'), b = document.getElementById('burger');
+  if (!nav || !b) return;
+  const set = (o) => { nav.classList.toggle('open', o); b.setAttribute('aria-expanded', String(o)); };
+  b.addEventListener('click', () => set(!nav.classList.contains('open')));
+  nav.querySelectorAll('.nav-links a').forEach((a) => a.addEventListener('click', () => set(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+})();

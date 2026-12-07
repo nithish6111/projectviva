@@ -125,7 +125,7 @@ export function drawCard(cv, key, p, t) {
     head('Three steps', 'Count them', idx === 1 ? clock(600) : '');
     S.forEach((s, i) => row(i, 3, () => { const on = i === idx, y = 150 + i * 96;
       box(56, y, 400, 80, 18, on ? RED_BG : P1, on ? R : L);
-      text(String(i + 1), 80, y + 54, '300', 44, on ? R : D); text(s[1], 130, y + 36, '500', 22, on ? F : D); text(s[0], 130, y + 62, '400', 17, D);
+      box(82, y + 32, 14, 14, 7, on ? R : D); text(s[1], 120, y + 36, '500', 22, on ? F : D); text(s[0], 120, y + 62, '400', 17, D);
       if (on && p >= 1) { const w = 60 * ((t * 0.5) % 1); box(380, y + 34, 60, 8, 4, '#3a1a22'); box(380, y + 34, w, 8, 4, R); }
     }, 0.4));
   } else if (sec === 'ways') {
