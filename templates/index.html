@@ -6,180 +6,185 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ProjectViva · Can you defend the code you wrote?</title>
 <meta name="description" content="An AI viva on each student's own GitHub repo. Trainers see what the batch doesn't know.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#07060B">
 <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/preview/a/style.css">
-<script>(function(d){d.className='js';var s=/[?&]shot\b/.test(location.search)||matchMedia('(prefers-reduced-motion: reduce)').matches;if(s)d.className+=' static';})(document.documentElement)</script>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/preview/d4/style.css?v=22">
+<script>(function(d){d.className='js';if(/[?&]shot\b/.test(location.search)||matchMedia('(prefers-reduced-motion: reduce)').matches)d.className+=' static';})(document.documentElement)</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
-<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="stage-fallback" aria-hidden="true"></div>
+
 <header class="nav" id="nav">
+  <i class="nav-bar" id="navBar" aria-hidden="true"></i>
   <a class="brand" href="/" aria-label="ProjectViva home">
-    <svg class="mark" viewBox="23 25 210 210" width="24" height="24" aria-hidden="true"><path fill="#D3172B" d="M83.20 65.10 L33.20 115.10 L103.00 184.90 L222.80 65.10 L183.20 65.10 L103.00 145.30 L72.80 115.10 L122.80 65.10 Z"/></svg>
+    <svg viewBox="23 25 210 210" width="22" height="22" aria-hidden="true"><path fill="#D3172B" d="M83.20 65.10 L33.20 115.10 L103.00 184.90 L222.80 65.10 L183.20 65.10 L103.00 145.30 L72.80 115.10 L122.80 65.10 Z"/></svg>
     <span>ProjectViva</span>
   </a>
   <nav class="nav-links" aria-label="Sections">
-    <a href="#viva">Viva</a><a href="#heatmap">Heatmap</a><a href="#proof">Proof</a><a href="#how">How it works</a>
+    <a href="#viva" data-sec="viva">Viva</a><a href="#trainers" data-sec="trainers">Trainers</a><a href="#steps" data-sec="steps">Steps</a><a href="#ways" data-sec="ways">Start</a>
   </nav>
   <div class="nav-cta">
     <a class="lnk" href="/trainer/login">Trainer login</a>
-    <a class="btn btn-sm" href="/student/start">Start viva</a>
+    <a class="pill" href="/student/start">Start viva</a>
   </div>
 </header>
 
 <main id="main">
 
-<!-- ============ HERO: real-time WebGL monolith ============ -->
-<section class="hero" id="hero" aria-labelledby="h1">
-  <canvas id="gl" aria-hidden="true"></canvas>
-  <div class="hero-fallback" aria-hidden="true"></div>
-  <div class="hero-copy">
-    <h1 id="h1"><span class="l">Can you defend</span> <span class="l">the code <em>you</em> wrote?</span></h1>
-    <p class="sub">Five questions about your own code. Trainers see what the batch doesn't know.</p>
-    <div class="ctas">
-      <a class="btn" href="/student/start">Start my viva <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      <a class="btn btn-ghost" href="/trainer/login">Trainer login</a>
+<!-- 1 · HERO -->
+<section class="ch hero" id="top" data-sec="top" aria-labelledby="h1">
+  <h1 id="h1"><span>Can you defend</span> <span>the code you wrote?</span></h1>
+  <p class="hero-sub">Five questions about your own repo. Trainers see what the batch doesn't know.</p>
+  <p class="note" aria-hidden="true"><i></i>Every question points at your code</p>
+  <div class="hero-foot">
+    <span class="hf-l"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Public repos only</span>
+    <a class="pill pill-line" href="/student/start">Start my viva <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="hf-r" href="/trainer/login">Trainer login</a>
+  </div>
+</section>
+
+<!-- 2 · CHAPTERS (pinned, one at a time) -->
+<section class="ch chapters" id="viva" data-sec="viva" data-n="5" aria-label="How the viva works">
+  <div class="pin">
+    <div class="cp-copy">
+      <p class="kick">How it asks</p>
+      <div class="cp-list">
+        <article class="cp">
+          <h2>Your repo</h2>
+          <p class="lede">Paste a public GitHub link. It reads the code once, for this viva only.</p>
+          <ul class="checks"><li>No login for students</li><li>Public repos only</li><li>Consent before it starts</li><li>Read once, then discarded</li></ul>
+          <dl class="facts"><div><dt>Needs</dt><dd>A public repo</dd></div><div><dt>Student login</dt><dd>None</dd></div></dl>
+        </article>
+        <article class="cp">
+          <h2>The interview</h2>
+          <p class="lede">Five questions, in the order an examiner would ask them.</p>
+          <ul class="checks"><li>Project overview</li><li>Tech stack</li><li>The main flow</li><li>Two deep code questions</li></ul>
+          <dl class="facts"><div><dt>Questions</dt><dd>5</dd></div><div><dt>Time limit</dt><dd>10 minutes</dd></div></dl>
+        </article>
+        <article class="cp">
+          <h2>Follow-ups</h2>
+          <p class="lede">Score 3 or less and the panel asks one sharper question, the way an examiner would.</p>
+          <ul class="checks"><li>Names the exact file</li><li>Each answer scored</li><li>One sharper follow-up</li><li>A Retry button, never a made-up score</li></ul>
+          <dl class="facts"><div><dt>Scored</dt><dd>Out of 5</dd></div><div><dt>Follow-up at</dt><dd>3 or less</dd></div></dl>
+        </article>
+        <article class="cp">
+          <h2>English or Tanglish</h2>
+          <p class="lede">Answer the way you would explain your code to a friend.</p>
+          <ul class="checks"><li>Type in English</li><li>Or type in Tanglish</li><li>Questions in both, side by side</li><li>Your words, your pace</li></ul>
+          <dl class="facts"><div><dt>Languages</dt><dd>2</dd></div><div><dt>Answers</dt><dd>Typed</dd></div></dl>
+        </article>
+        <article class="cp">
+          <h2>Your report</h2>
+          <p class="lede">A score per skill area, and the right answer for every question you missed.</p>
+          <ul class="checks"><li>Readiness per skill area</li><li>See the right answer</li><li>English and Tanglish</li><li>Then the code is gone</li></ul>
+          <dl class="facts"><div><dt>Report</dt><dd>Per skill area</dd></div><div><dt>Code kept</dt><dd>Never</dd></div></dl>
+        </article>
+      </div>
+      <ol class="seg" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li></ol>
     </div>
   </div>
-  <div class="scroll-cue" aria-hidden="true"><span></span></div>
 </section>
 
-<!-- ============ STATEMENTS: one at a time ============ -->
-<section class="statements" id="statements" aria-label="What ProjectViva does">
-  <div class="st-stage">
-    <p class="st"><span>It reads <em>your</em> repo.</span></p>
-    <p class="st"><span>It asks about <em>your</em> code.</span></p>
-    <p class="st"><span>You answer. English or Tanglish.</span></p>
-    <p class="st"><span>Then the code is <em>gone.</em></span></p>
-  </div>
-  <div class="st-track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-</section>
-
-<!-- ============ SCREEN 1: the viva ============ -->
-<section class="stage" id="viva" aria-labelledby="viva-h">
-  <div class="stage-copy">
-    <p class="eyebrow">For students</p>
-    <h2 id="viva-h">A real viva.<br>With follow-ups.</h2>
-    <p>Every question names the exact file it came from. Score 3 or less and the panel asks one sharper question, the way an examiner would.</p>
-  </div>
-  <div class="persp">
-    <div class="win win-viva" role="img" aria-label="Product screen: a viva question about a file in the student's repo, with an answer box and a score shown as a dash">
-      <div class="win-bar"><i></i><i></i><i></i><span class="url">/viva</span></div>
-      <div class="win-body">
-        <div class="v-top">
-          <span class="v-step">Question 3 of 5</span>
-          <span class="v-dots"><b class="on"></b><b class="on"></b><b class="cur"></b><b></b><b></b></span>
-        </div>
-        <div class="v-card">
-          <div class="chips"><span class="chip mono">app/routes/cart.py · add()</span><span class="chip">APIs</span></div>
-          <p class="v-q">What happens if a client sends quantity = -3 to this route?</p>
-        </div>
-        <div class="v-ans">
-          <span class="lbl">Your answer</span>
-          <div class="v-input"><span class="ph">Type in English or Tanglish…</span><span class="caret"></span></div>
-          <div class="v-row"><span class="v-score">– <small>/5</small></span><span class="btn-app">Submit answer</span></div>
-        </div>
-        <div class="v-follow">
-          <span class="f-h">Follow-up</span>
-          <p>Which status code do you return for bad input, and where do you check it?</p>
-        </div>
+<!-- 3 · TRAINERS (tabs + flat case card) -->
+<section class="ch trainers" id="trainers" data-sec="trainers" data-n="3" aria-labelledby="tr-h">
+  <div class="pin">
+    <div class="tr-head">
+      <h2 id="tr-h">One heatmap.<br>The whole batch.</h2>
+      <div class="tabs" role="tablist" aria-label="Trainer views">
+        <button role="tab" aria-selected="true" data-i="0">Heatmap</button>
+        <button role="tab" aria-selected="false" data-i="1">Two rounds</button>
+        <button role="tab" aria-selected="false" data-i="2">Teach next</button>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- ============ SCREEN 2: the heatmap ============ -->
-<section class="stage stage-r" id="heatmap" aria-labelledby="heat-h">
-  <div class="stage-copy">
-    <p class="eyebrow">For trainers</p>
-    <h2 id="heat-h">One heatmap.<br>The whole batch.</h2>
-    <p>Students down the side, skill areas across the top. The red columns tell you what to teach next.</p>
-  </div>
-  <div class="persp">
-    <div class="win win-heat" role="img" aria-label="Product screen: an empty batch readiness heatmap with eight skill areas; cells fill in as students finish">
-      <div class="win-bar"><i></i><i></i><i></i><span class="url">/trainer/batch</span></div>
-      <div class="win-body">
-        <div class="h-head"><span class="h-t">Readiness heatmap</span><span class="seg"><b class="on">Round 1</b><b>Round 2</b></span></div>
-        <div class="heat" id="heatGrid"></div>
-        <p class="h-note">No vivas yet · cells fill in as students finish</p>
-      </div>
+    <div class="card" role="tabpanel">
+      <div class="cd"><p class="cd-top"><span>For trainers</span><span>/trainer/batch</span></p>
+        <h3>Readiness heatmap</h3><p class="cd-sub">Students down the side, skill areas across the top</p>
+        <p class="big">8<small>skill areas, from Auth to Structure</small></p>
+        <p>Cells fill in as students finish. No vivas yet means no colour: nothing is guessed.</p></div>
+      <div class="cd"><p class="cd-top"><span>For trainers</span><span>Round 1 · Round 2</span></p>
+        <h3>Prove the training worked</h3><p class="cd-sub">Round 1 is the baseline, Round 2 comes after your sessions</p>
+        <p class="big">R1<span class="arr">→</span>R2<small>same students, same skill areas</small></p>
+        <p>The comparison appears once a batch finishes both rounds.</p></div>
+      <div class="cd"><p class="cd-top"><span>For trainers</span><span>/plan</span></p>
+        <h3>What to teach next</h3><p class="cd-sub">Read straight off the weakest columns</p>
+        <p class="big red">Red<small>columns are the next session</small></p>
+        <p>Plan the session around what the batch could not explain, not around a syllabus guess.</p></div>
     </div>
   </div>
 </section>
 
-<!-- ============ PROOF: Round 1 vs Round 2 ============ -->
-<section class="proof" id="proof" aria-labelledby="proof-h">
-  <div class="proof-copy">
-    <p class="eyebrow">Proof</p>
-    <h2 id="proof-h">Prove the training <em>worked.</em></h2>
-    <p>Round 1 is the baseline. Round 2 comes after your sessions. Same students, same skill areas.</p>
-  </div>
-  <div class="persp proof-pair">
-    <div class="win win-round r1" role="img" aria-label="Round 1 baseline panel with no scores yet">
-      <div class="win-body">
-        <span class="r-tag">Round 1 · baseline</span>
-        <ul class="r-list" data-round="1"></ul>
-      </div>
+<!-- 4 · STEPS (huge numerals) -->
+<section class="ch steps" id="steps" data-sec="steps" data-n="3" aria-labelledby="st-h">
+  <div class="pin">
+    <div class="floor" aria-hidden="true"></div>
+    <h2 id="st-h" class="st-h">Three steps.<br>Count them.</h2>
+    <div class="st-list">
+      <article class="st"><p class="when">About a minute</p><h3>Paste a public repo</h3><p>No login needed. Name, batch, repo link, and a consent tick.</p></article>
+      <article class="st"><p class="when">Up to ten minutes</p><h3>Face the viva</h3><p>Five questions on your own code, with a follow-up when an answer is thin.</p></article>
+      <article class="st"><p class="when">Right after</p><h3>See readiness</h3><p>A score per skill area, and the right answer for every question.</p></article>
     </div>
-    <div class="win win-round r2" role="img" aria-label="Round 2 after-training panel with no scores yet">
-      <div class="win-body">
-        <span class="r-tag red">Round 2 · after training</span>
-        <ul class="r-list" data-round="2"></ul>
-      </div>
-    </div>
+    <ol class="nums" aria-hidden="true"><li><b>1</b><span>Paste</span></li><li><b>2</b><span>Viva</span></li><li><b>3</b><span>Readiness</span></li></ol>
   </div>
-  <p class="proof-note">Appears once a batch finishes both rounds.</p>
 </section>
 
-<!-- ============ HOW ============ -->
-<section class="how" id="how" aria-labelledby="how-h">
-  <h2 id="how-h">Three minutes for a student.<br><span class="dim">One screen for the trainer.</span></h2>
-  <ol class="steps">
-    <li><span class="n">01</span><h3>Paste a public repo</h3><p>No login needed.</p></li>
-    <li><span class="n">02</span><h3>Face the viva</h3><p>Five questions on your own code.</p></li>
-    <li><span class="n">03</span><h3>See readiness</h3><p>A score per skill area.</p></li>
-  </ol>
-  <ul class="trust">
-    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Public repos only.</b> Read once, then discarded.</li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b>Consent first.</b> Every viva starts with it.</li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><b>Honest errors.</b> A Retry button, never a made-up score.</li>
-  </ul>
+<!-- 5 · TWO WAYS IN (plan rows) -->
+<section class="ch ways" id="ways" data-sec="ways" aria-labelledby="wy-h">
+  <h2 id="wy-h">Two ways in.</h2>
+  <div class="wy-grid">
+    <div class="rows" role="tablist" aria-label="Who are you">
+      <button class="row" role="tab" aria-selected="true" data-w="0"><span><b>Student</b><small>Defend your own project</small></span><span class="rt">No login<small>public repo</small></span></button>
+      <button class="row" role="tab" aria-selected="false" data-w="1"><span><b>Trainer</b><small>See the whole batch</small></span><span class="rt">Login<small>batches and rounds</small></span></button>
+    </div>
+    <div class="wy-gap" aria-hidden="true"></div>
+    <div class="detail">
+      <div class="dt"><p class="dt-h">For a student who wants to know they can explain their own code.</p>
+        <ul><li>Paste a public GitHub repo</li><li>Five questions, ten-minute limit</li><li>Answer in English or Tanglish</li><li>A report with the right answers</li></ul>
+        <a class="pill" href="/student/start">Start my viva <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+      <div class="dt"><p class="dt-h">For a trainer who needs to know what the batch can't explain yet.</p>
+        <ul><li>Create a batch, share one link</li><li>Readiness heatmap by skill area</li><li>Round 1 against Round 2</li><li>A plan for the next session</li></ul>
+        <a class="pill" href="/trainer/login">Trainer login <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    </div>
+  </div>
 </section>
 
-<!-- ============ FINAL ============ -->
-<section class="final" aria-labelledby="final-h">
-  <div class="final-glow" aria-hidden="true"></div>
-  <h2 id="final-h">Your project.<br>Your answers.<br><em>Your readiness.</em></h2>
-  <p class="sub">Five questions. About five minutes.</p>
-  <div class="ctas">
-    <a class="btn" href="/student/start">Start my viva <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-    <a class="btn btn-ghost" href="/trainer/login">Trainer login</a>
+<!-- 6 · BRING YOUR REPO -->
+<section class="ch bring" id="bring" data-sec="bring" aria-labelledby="br-h">
+  <div class="br-copy">
+    <h2 id="br-h">Bring your<br>repo.</h2>
+    <p class="lbl">It asks about</p>
+    <ul class="chips"><li>Authentication</li><li>Databases</li><li>APIs</li><li>Git</li><li>Deployment</li><li>Security</li><li>Frontend</li><li>Structure</li></ul>
+    <p class="lbl">You will need</p>
+    <dl class="need"><div><dt>Your name</dt><dd>As your trainer knows you</dd></div><div><dt>Your batch</dt><dd>From your trainer</dd></div><div class="wide"><dt>A public repo URL</dt><dd>github.com/you/your-project</dd></div></dl>
+    <div class="br-cta"><a class="pill" href="/student/start">Start my viva <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><span>Consent first. The code is read once, then discarded.</span></div>
   </div>
 </section>
 
 </main>
 
-<footer class="foot">
-  <a class="brand" href="/" aria-label="ProjectViva home">
-    <svg class="mark" viewBox="23 25 210 210" width="20" height="20" aria-hidden="true"><path fill="#D3172B" d="M83.20 65.10 L33.20 115.10 L103.00 184.90 L222.80 65.10 L183.20 65.10 L103.00 145.30 L72.80 115.10 L122.80 65.10 Z"/></svg>
-    <span>ProjectViva</span>
-  </a>
-  <p>Public repos only · Code never stored · Consent before every viva</p>
-  <p class="dim">Ideathon prototype</p>
+<footer class="ch foot" data-sec="foot">
+  <div class="ft-top">
+    <div><h2>Have a repo<br>in mind?</h2><a class="ft-mail" href="/student/start">Start my viva</a></div>
+    <nav aria-label="Footer"><a href="#viva">Viva</a><a href="#trainers">Trainers</a><a href="#steps">Steps</a><a href="#ways">Start</a><a href="/trainer/login">Trainer login</a></nav>
+  </div>
+  <p class="word" aria-hidden="true">VIVA</p>
+  <div class="ft-bot">
+    <span><svg viewBox="23 25 210 210" width="14" height="14" aria-hidden="true"><path fill="#D3172B" d="M83.20 65.10 L33.20 115.10 L103.00 184.90 L222.80 65.10 L183.20 65.10 L103.00 145.30 L72.80 115.10 L122.80 65.10 Z"/></svg>Public repos only · Code never stored · Consent before every viva</span>
+    <span>ProjectViva · Ideathon prototype</span>
+  </div>
 </footer>
 
-<script defer src="/static/preview/a/app.js"></script>
-<script type="module" src="/static/preview/a/scene.js"></script>
+<script defer src="/static/preview/d4/app.js?v=22"></script>
+<script type="module" src="/static/preview/d4/scene.js?v=28"></script>
 </body>
 </html>
 {% endraw %}
